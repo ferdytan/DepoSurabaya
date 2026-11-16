@@ -188,6 +188,7 @@ interface PageProps {
     next_in1_number?: string;
     next_in2_number?: string;
     reuse_invoice?: ReuseInvoiceInfo | null;
+    initial_has_fumigasi?: boolean;
     default_show_period?: boolean;
     storage_free_hours?: number;
     storage_fumigasi_free_hours?: number;
@@ -211,6 +212,7 @@ export default function CreateInvoice() {
         next_in1_number,
         next_in2_number,
         reuse_invoice,
+        initial_has_fumigasi = false,
         default_show_period,
         storage_free_hours = 72,
         storage_fumigasi_free_hours = 120,
@@ -249,7 +251,13 @@ export default function CreateInvoice() {
     const urlOrderId = urlParams?.get('order_id');
 
     const [selectedCustomerId, setSelectedCustomerId] = useState<string>(() => {
-        return reuse_invoice?.customer_id ? reuse_invoice.customer_id.toString() : (urlCustomerId || '');
+        if (reuse_invoice?.customer_id) return reuse_invoice.customer_id.toString();
+        if (urlCustomerId) return urlCustomerId;
+        if (urlOrderId) {
+            const foundCust = customers.find((c) => c.orders?.some((o) => o.id.toString() === urlOrderId));
+            if (foundCust) return foundCust.id.toString();
+        }
+        return '';
     });
     const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>(() => {
         const initId = reuse_invoice?.order_id ? reuse_invoice.order_id.toString() : (urlOrderId || '');
@@ -314,8 +322,26 @@ export default function CreateInvoice() {
 
     // Deteksi apakah kontainer yang dipilih memiliki layanan jenis Fumigasi
     const hasSelectedFumigasi = useMemo(() => {
-        if (selectedContainers.size === 0) return false;
+        const checkOrderFumigasi = (o: Order) => {
+            if (o.fumigasi) return true;
+            return (o.order_items || []).some((item) => {
+                const st = (item.product?.service_type || '').toLowerCase();
+                if (st.includes('fumiga')) return true;
+                return (item.additional_products || []).some((ap) =>
+                    (ap.service_type || '').toLowerCase().includes('fumiga'),
+                );
+            });
+        };
+
+        if (selectedContainers.size === 0) {
+            if (activeOrders.length > 0) {
+                return activeOrders.some(checkOrderFumigasi);
+            }
+            return Boolean(initial_has_fumigasi);
+        }
+
         for (const order of activeOrders) {
+            if (order.fumigasi) return true;
             for (const item of order.order_items || []) {
                 if (selectedContainers.has(item.id)) {
                     const st = (item.product?.service_type || '').toLowerCase();
@@ -328,7 +354,7 @@ export default function CreateInvoice() {
             }
         }
         return false;
-    }, [activeOrders, selectedContainers]);
+    }, [activeOrders, selectedContainers, initial_has_fumigasi]);
 
     // Tanggal masuk terawal untuk default periodStart
     const earliestEntryDate = useMemo(() => {
@@ -443,16 +469,13 @@ export default function CreateInvoice() {
     // Dynamic nomor invoice preview
     const dynamicInvoiceNumber = useMemo(() => {
         if (reuse_invoice) return reuse_invoice.invoice_number;
-        if (selectedContainers.size === 0) {
-            return invoice_number || 'Otomatis di-generate saat simpan';
-        }
         if (fetchedInvoiceNumber) {
             return fetchedInvoiceNumber;
         }
         return hasSelectedFumigasi
             ? (next_in1_number || invoice_number || 'Otomatis di-generate saat simpan')
             : (next_in2_number || invoice_number || 'Otomatis di-generate saat simpan');
-    }, [reuse_invoice, selectedContainers.size, fetchedInvoiceNumber, hasSelectedFumigasi, invoice_number, next_in1_number, next_in2_number]);
+    }, [reuse_invoice, fetchedInvoiceNumber, hasSelectedFumigasi, invoice_number, next_in1_number, next_in2_number]);
 
     // Orders yang masih tersedia untuk ditambahkan / digabungkan
     const availableOrdersToAdd = useMemo(() => {
@@ -643,7 +666,7 @@ export default function CreateInvoice() {
                 setItemQty((prev) => ({ ...initialItemQtys, ...prev }));
             }
         }
-    }, [selectedCustomerId]);
+    }, [selectedCustomerId, customers, selectedOrderIds]);
 
     // Check Unavailable Order Items saat customer atau periode berubah
     useEffect(() => {
@@ -1108,12 +1131,24 @@ export default function CreateInvoice() {
                                     <Label className="text-xs font-semibold text-gray-700">
                                         Nomor Order / AJU <span className="text-red-500">*</span>
                                     </Label>
-                                    {selectedOrderIds.length > 0 && (
+                                    {activeOrders.length > 0 && (
                                         <span className="text-xs font-medium text-gray-800 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
-                                            {selectedOrderIds.length} order aktif
+                                            {activeOrders.length} order aktif
                                         </span>
                                     )}
                                 </div>
+
+                                {urlOrderId && selectedCustomerId && activeOrders.length === 0 && (
+                                    <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+                                        <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                                        <div className="space-y-0.5">
+                                            <span className="font-semibold">Order #{urlOrderId} tidak memiliki kontainer yang tersedia untuk di-invoice.</span>
+                                            <p className="text-amber-800">
+                                                Semua kontainer pada order ini kemungkinan sudah pernah dibuatkan invoice aktif atau sedang tidak tersedia. Silakan periksa daftar invoice untuk melihat invoice yang sudah ada.
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
 
                                 {selectedCustomerId ? (
                                     orders.length > 0 ? (

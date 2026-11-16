@@ -15,6 +15,7 @@ use NumberToWords\NumberToWords;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\ValidationException;
 use App\Models\OrderItem;
+use App\Models\InvoiceItem;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -188,7 +189,7 @@ class InvoiceController extends Controller
             })
             ->with([
                 'orders' => function ($q) use ($invoicedOrderItemIds) {
-                    $q->select('id', 'order_id', 'no_aju', 'customer_id', 'created_at')
+                    $q->select('id', 'order_id', 'no_aju', 'customer_id', 'fumigasi', 'created_at')
                         ->whereHas('order_items', function ($iq) use ($invoicedOrderItemIds) {
                             if (!empty($invoicedOrderItemIds)) {
                                 $iq->whereNotIn('id', $invoicedOrderItemIds);
@@ -233,11 +234,69 @@ class InvoiceController extends Controller
             return $customer;
         });
 
+        $requestedOrderId = $request->query('order_id');
+        $isFumigasi = false;
+
+        if ($requestedOrderId) {
+            $requestedOrder = Order::with([
+                'customer',
+                'order_items.product',
+                'order_items.additionalProducts',
+            ])->find($requestedOrderId);
+
+            if ($requestedOrder) {
+                // Deteksi apakah order ini merupakan layanan fumigasi
+                $isFumigasi = !empty($requestedOrder->fumigasi) || $this->hasFumigasiService($requestedOrder->order_items);
+
+                // Cek apakah order ini sudah memiliki invoice aktif
+                $orderItemIds = $requestedOrder->order_items->pluck('id')->toArray();
+                if (!empty($orderItemIds)) {
+                    $existingItem = InvoiceItem::whereIn('order_item_id', $orderItemIds)
+                        ->whereHas('invoice', fn($q) => $q->whereNull('deleted_at'))
+                        ->with('invoice')
+                        ->first();
+
+                    if ($existingItem && $existingItem->invoice) {
+                        $existingInvoice = $existingItem->invoice;
+                        // Cek apakah seluruh kontainer dari order ini sudah di-invoice
+                        $allInvoiced = empty(array_diff($orderItemIds, $invoicedOrderItemIds));
+                        if ($allInvoiced) {
+                            return redirect()->route('invoices.show', $existingInvoice->id)
+                                ->with('warning', "Order {$requestedOrder->order_id} sudah dibuatkan Invoice ({$existingInvoice->invoice_number}). Anda dialihkan ke detail invoice tersebut.");
+                        }
+                    }
+                }
+
+                // Jika ada kontainer yang belum di-invoice, pastikan order dan customernya ada di $customers
+                $cust = $customers->firstWhere('id', $requestedOrder->customer_id);
+                if (!$cust && $requestedOrder->customer) {
+                    $cust = $requestedOrder->customer;
+                    $cust->setRelation('orders', collect());
+                    $customers->push($cust);
+                }
+
+                if ($cust) {
+                    $existingOrderInCust = $cust->orders->firstWhere('id', $requestedOrder->id);
+                    if (!$existingOrderInCust) {
+                        $availableItems = $requestedOrder->order_items->filter(function ($item) use ($invoicedOrderItemIds) {
+                            return !in_array($item->id, $invoicedOrderItemIds);
+                        })->values();
+
+                        if ($availableItems->isNotEmpty()) {
+                            $requestedOrder->setRelation('order_items', $availableItems);
+                            $requestedOrder->container_number = $availableItems->first()->container_number ?? '-';
+                            $cust->orders->prepend($requestedOrder);
+                        }
+                    }
+                }
+            }
+        }
+
         $nextIn1 = $this->getNextInvoicePreview(true);
         $nextIn2 = $this->getNextInvoicePreview(false);
 
         if (!$reuseInvoice) {
-            $invoiceNumber = $nextIn2;
+            $invoiceNumber = $isFumigasi ? $nextIn1 : $nextIn2;
         }
 
         $returnUrl = $request->input('return_url') ?: session('invoices_index_url', route('invoices.index'));
@@ -248,6 +307,7 @@ class InvoiceController extends Controller
             'next_in1_number' => $nextIn1,
             'next_in2_number' => $nextIn2,
             'reuse_invoice' => $reuseInvoice,
+            'initial_has_fumigasi' => $isFumigasi,
             'default_show_period' => filter_var(Setting::get('default_invoice_show_period', true), FILTER_VALIDATE_BOOLEAN),
             'storage_free_hours' => (int) Setting::get('storage_free_hours', 72),
             'storage_fumigasi_free_hours' => (int) Setting::get('storage_fumigasi_free_hours', 120),
@@ -1432,6 +1492,9 @@ class InvoiceController extends Controller
     public function hasFumigasiService($orderItems): bool
     {
         foreach ($orderItems as $item) {
+            if ($item->relationLoaded('order') && !empty($item->order?->fumigasi)) {
+                return true;
+            }
             if ($item->product) {
                 $st = strtolower($item->product->service_type ?? '');
                 if (str_contains($st, 'fumiga')) {

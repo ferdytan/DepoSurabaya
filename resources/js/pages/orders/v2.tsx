@@ -152,6 +152,13 @@ type Order = {
     has_temperature_service?: boolean;
     order_has_temperature_service?: boolean;
     shipper: Shipper;
+    active_invoice_item?: {
+        id: number;
+        invoice?: {
+            id: number;
+            invoice_number: string;
+        };
+    } | null;
     temperature?: {
         [date: string]: { [hour: string]: string };
     };
@@ -1025,6 +1032,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                 groupKeys.map((groupKey) => {
                                     const groupOrders = groupedOrders[groupKey];
                                     const firstOrder = groupOrders[0];
+                                    const activeInvoice = groupOrders.find((it) => it.active_invoice_item?.invoice)?.active_invoice_item?.invoice;
                                     const isCollapsed = !!collapsedGroups[groupKey];
 
                                     return (
@@ -1103,18 +1111,32 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                                                     <>
                                                                         {roleId != 3 && roleId != 5 && (
                                                                             <>
-                                                                                {/* Action 1: Shortcut Buat Invoice */}
-                                                                                <Link
-                                                                                    href={route('invoices.create', {
-                                                                                        customer_id: firstOrder.order?.customer?.id ?? firstOrder.customer_id,
-                                                                                        order_id: firstOrder.order?.id ?? firstOrder.id,
-                                                                                    })}
-                                                                                    title="Buat Invoice untuk Order ini"
-                                                                                    onClick={(e) => e.stopPropagation()}
-                                                                                    className="text-emerald-700 hover:text-emerald-900 p-1.5 rounded hover:bg-emerald-100/80 transition-colors"
-                                                                                >
-                                                                                    <Receipt className="h-4 w-4" />
-                                                                                </Link>
+                                                                                {/* Action 1: Shortcut Buat / Lihat Invoice */}
+                                                                                {activeInvoice ? (
+                                                                                    <Link
+                                                                                        href={route('invoices.show', activeInvoice.id)}
+                                                                                        title={`Invoice sudah terbit: ${activeInvoice.invoice_number} (Klik untuk melihat)`}
+                                                                                        onClick={(e) => e.stopPropagation()}
+                                                                                        className="text-blue-700 hover:text-blue-900 p-1 rounded hover:bg-blue-100/80 transition-colors inline-flex items-center gap-1.5"
+                                                                                    >
+                                                                                        <Receipt className="h-4 w-4 text-blue-600" />
+                                                                                        <span className="text-[11px] font-mono font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5">
+                                                                                            {activeInvoice.invoice_number}
+                                                                                        </span>
+                                                                                    </Link>
+                                                                                ) : (
+                                                                                    <Link
+                                                                                        href={route('invoices.create', {
+                                                                                            customer_id: firstOrder.order?.customer?.id ?? firstOrder.customer_id,
+                                                                                            order_id: firstOrder.order?.id ?? firstOrder.id,
+                                                                                        })}
+                                                                                        title="Buat Invoice untuk Order ini"
+                                                                                        onClick={(e) => e.stopPropagation()}
+                                                                                        className="text-emerald-700 hover:text-emerald-900 p-1.5 rounded hover:bg-emerald-100/80 transition-colors"
+                                                                                    >
+                                                                                        <Receipt className="h-4 w-4" />
+                                                                                    </Link>
+                                                                                )}
 
                                                                                 {/* Action 2: Exclude dari Report */}
                                                                                 <button

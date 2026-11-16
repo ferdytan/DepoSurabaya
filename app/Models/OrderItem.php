@@ -259,6 +259,17 @@ class OrderItem extends Model
         return $this->hasMany(ReeferTemperatureLog::class, 'order_item_id')->orderBy('logged_at');
     }
 
+    public function invoiceItems()
+    {
+        return $this->hasMany(InvoiceItem::class, 'order_item_id');
+    }
+
+    public function activeInvoiceItem()
+    {
+        return $this->hasOne(InvoiceItem::class, 'order_item_id')
+            ->whereHas('invoice', fn($q) => $q->whereNull('deleted_at'));
+    }
+
     public function entryByUser()
     {
         return $this->belongsTo(User::class, 'entry_by_user_id');

@@ -58,6 +58,7 @@ class OrderController extends Controller
             'product',
             'additionalProducts',
             'rekamSuhu',
+            'activeInvoiceItem.invoice:id,invoice_number',
         ];
 
         if ($isSuperAdmin) {

@@ -90,7 +90,11 @@ class OrderController extends Controller
                   // No. AJU
                   ->orWhereHas('order', fn($q) => $q->where('no_aju', 'like', "%{$search}%"))
                   // Order ID
-                  ->orWhereHas('order', fn($q) => $q->where('order_id', 'like', "%{$search}%"));
+                  ->orWhereHas('order', fn($q) => $q->where('order_id', 'like', "%{$search}%"))
+                  // Fumigator
+                  ->orWhereHas('order', fn($q) => $q->where('fumigasi', 'like', "%{$search}%"))
+                  // Keterangan / Catatan
+                  ->orWhereHas('order', fn($q) => $q->where('keterangan', 'like', "%{$search}%"));
             });
         }
 
@@ -679,12 +683,13 @@ class OrderController extends Controller
             function ($attribute, $value, $fail) use ($request) {
                 $fumigasi = $request->input('fumigasi');
                 if (!empty($fumigasi) && (!$value || !Shipper::find($value))) {
-                    $fail('Shipper wajib diisi karena catatan fumigasi diisi.');
+                    $fail('Shipper wajib diisi karena Fumigator diisi.');
                 }
             },
         ],
         'no_aju'      => 'nullable|string|max:255',
-        'fumigasi'    => 'nullable|string|max:65535', // text field, bisa panjang
+        'fumigasi'    => 'nullable|string|max:65535', // nama fumigator
+        'keterangan'  => 'nullable|string|max:65535', // catatan umum
         'order_items' => 'required|array|min:1',
         'order_items.*.product_id'            => 'required|exists:products,id',
         'order_items.*.container_number'      => 'required|string|max:255|distinct',
@@ -726,7 +731,8 @@ class OrderController extends Controller
             'customer_id' => $validated['customer_id'],
             'shipper_id' => $validated['shipper_id'] ?? null, // tetap bisa null
             'no_aju' => $validated['no_aju'] ?? null,
-             'fumigasi' => $validated['fumigasi'] ?? null, // bisa true, false, atau null
+            'fumigasi' => $validated['fumigasi'] ?? null,
+            'keterangan' => $validated['keterangan'] ?? null,
         ]);
 
         // Generate order_id
@@ -977,12 +983,13 @@ public function update(Request $request, Order $order)
             function ($attribute, $value, $fail) use ($request) {
                 $fumigasi = $request->input('fumigasi');
                 if (!empty($fumigasi) && (!$value || !Shipper::find($value))) {
-                    $fail('Shipper wajib diisi karena catatan fumigasi diisi.');
+                    $fail('Shipper wajib diisi karena Fumigator diisi.');
                 }
             },
         ],
         'no_aju'      => 'nullable|string|max:255',
-        'fumigasi'    => 'nullable|string|max:65535', // text field, bisa panjang
+        'fumigasi'    => 'nullable|string|max:65535', // nama fumigator
+        'keterangan'  => 'nullable|string|max:65535', // catatan umum
         'order_items' => 'required|array|min:1',
         'order_items.*.id'                    => 'nullable|integer|exists:order_items,id',
         'order_items.*.product_id'            => 'required|exists:products,id',
@@ -1040,6 +1047,7 @@ public function update(Request $request, Order $order)
             'shipper_id' => $validated['shipper_id'] ?? null,
             'no_aju' => $validated['no_aju'] ?? null,
             'fumigasi' => $validated['fumigasi'] ?? null,
+            'keterangan' => $validated['keterangan'] ?? null,
         ]);
 
         // Buat peta kontainer untuk validasi duplikat

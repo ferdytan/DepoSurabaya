@@ -95,6 +95,7 @@ interface OrderProps {
     shipper_id: number;
     no_aju: string | null;
     fumigasi: string | null;
+    keterangan?: string | null;
     items: OrderItemData[];
 }
 
@@ -156,6 +157,7 @@ export default function EditOrder({ order, customers, shippers, return_url: init
         shipper_id: string;
         no_aju: string;
         fumigasi: string | null;
+        keterangan: string | null;
         error?: string;
         return_url?: string;
         order_items: {
@@ -179,6 +181,7 @@ export default function EditOrder({ order, customers, shippers, return_url: init
         shipper_id: order.shipper_id ? order.shipper_id.toString() : '',
         no_aju: order.no_aju ?? '',
         fumigasi: order.fumigasi ?? null,
+        keterangan: (order as any).keterangan ?? null,
         return_url: returnUrl,
         order_items: initialOrderItems,
     });
@@ -417,7 +420,7 @@ export default function EditOrder({ order, customers, shippers, return_url: init
         setData('error', undefined);
 
         if (data.fumigasi && data.fumigasi.trim() !== '' && !data.shipper_id) {
-            setData('error', 'Shipper wajib diisi karena catatan Fumigator diisi.');
+            setData('error', 'Shipper wajib diisi karena Fumigator diisi.');
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
@@ -764,7 +767,7 @@ export default function EditOrder({ order, customers, shippers, return_url: init
                                     <Label className="text-xs font-semibold text-gray-700">
                                         Shipper{' '}
                                         {data.fumigasi && data.fumigasi.trim() !== '' && (
-                                            <span className="text-red-500">* (Wajib karena ada catatan Fumigator)</span>
+                                            <span className="text-red-500">* (Wajib karena Fumigator diisi)</span>
                                         )}
                                     </Label>
                                     <SearchableSelect
@@ -784,20 +787,41 @@ export default function EditOrder({ order, customers, shippers, return_url: init
                                 </div>
                             </div>
 
-                            {/* Fumigator Catatan */}
-                            <div className="space-y-1.5 pt-2">
-                                <Label htmlFor="fumigasi" className="text-xs font-semibold text-gray-700">
-                                    Fumigator (Catatan Opsional)
-                                </Label>
-                                <textarea
-                                    id="fumigasi"
-                                    value={data.fumigasi ?? ''}
-                                    onChange={(e) => setData('fumigasi', e.target.value)}
-                                    placeholder="Masukkan catatan Fumigator jika ada (opsional)... Bila diisi, kolom Shipper wajib dipilih."
-                                    rows={2}
-                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm shadow-xs transition-colors hover:border-gray-400 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600"
-                                />
-                                {errors.fumigasi && <p className="text-xs text-red-500">{errors.fumigasi}</p>}
+                            {/* Fumigator & Catatan / Keterangan */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                                {/* Fumigator */}
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="fumigasi" className="text-xs font-semibold text-gray-700">
+                                        Fumigator (Opsional)
+                                    </Label>
+                                    <Input
+                                        id="fumigasi"
+                                        value={data.fumigasi ?? ''}
+                                        onChange={(e) => setData('fumigasi', e.target.value)}
+                                        placeholder="Masukkan nama Fumigator jika ada (opsional)..."
+                                    />
+                                    <p className="text-[11px] text-gray-500">
+                                        Bila diisi, kolom Shipper wajib dipilih.
+                                    </p>
+                                    {errors.fumigasi && <p className="text-xs text-red-500">{errors.fumigasi}</p>}
+                                </div>
+
+                                {/* Catatan / Keterangan */}
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="keterangan" className="text-xs font-semibold text-gray-700">
+                                        Catatan / Keterangan (Opsional)
+                                    </Label>
+                                    <Input
+                                        id="keterangan"
+                                        value={data.keterangan ?? ''}
+                                        onChange={(e) => setData('keterangan', e.target.value)}
+                                        placeholder="Masukkan catatan atau keterangan order jika ada (opsional)..."
+                                    />
+                                    <p className="text-[11px] text-gray-500">
+                                        Catatan bebas untuk order ini (tidak mewajibkan Shipper).
+                                    </p>
+                                    {errors.keterangan && <p className="text-xs text-red-500">{errors.keterangan}</p>}
+                                </div>
                             </div>
                         </div>
 

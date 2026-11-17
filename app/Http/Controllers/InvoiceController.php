@@ -246,7 +246,7 @@ class InvoiceController extends Controller
 
             if ($requestedOrder) {
                 // Deteksi apakah order ini merupakan layanan fumigasi
-                $isFumigasi = !empty($requestedOrder->fumigasi) || $this->hasFumigasiService($requestedOrder->order_items);
+                $isFumigasi = $this->hasFumigasiService($requestedOrder->order_items);
 
                 // Cek apakah order ini sudah memiliki invoice aktif
                 $orderItemIds = $requestedOrder->order_items->pluck('id')->toArray();
@@ -416,7 +416,7 @@ class InvoiceController extends Controller
                     $st = strtolower($oi->product->service_type ?? '');
                     $isPlug = $oi->product->requires_temperature || str_contains($st, 'plug') || str_contains($st, 'reefer') || str_contains($st, 'suhu');
                     $isStorage = str_contains($st, 'storage') || str_contains($st, 'penumpukan');
-                    $isStorageFumigasi = $isStorage && (str_contains($st, 'fumiga') || str_contains($st, 'fumi') || !empty($oi->order?->fumigasi));
+                    $isStorageFumigasi = $isStorage && (str_contains($st, 'fumiga') || str_contains($st, 'fumi'));
                 }
 
                 $defaultQty = 1;
@@ -443,7 +443,11 @@ class InvoiceController extends Controller
                     $apSt = strtolower($ap->service_type ?? '');
                     $isApPlug = $ap->requires_temperature || str_contains($apSt, 'plug') || str_contains($apSt, 'reefer') || str_contains($apSt, 'suhu');
                     $isApStorage = str_contains($apSt, 'storage') || str_contains($apSt, 'penumpukan');
-                    $isApStorageFumigasi = $isApStorage && (str_contains($apSt, 'fumiga') || str_contains($apSt, 'fumi') || !empty($oi->order?->fumigasi));
+                    $isApStorageFumigasi = $isApStorage && (
+                        str_contains($apSt, 'fumiga') || 
+                        str_contains($apSt, 'fumi') || 
+                        ($oi->product && (str_contains(strtolower($oi->product->service_type ?? ''), 'fumiga') || str_contains(strtolower($oi->product->service_type ?? ''), 'fumi')))
+                    );
 
                     $defaultApQty = 1;
                     if ($isApPlug && $oi->total_shifts && $oi->total_shifts > 0) {
@@ -842,7 +846,7 @@ class InvoiceController extends Controller
                         $st = strtolower($orderItem->product->service_type ?? '');
                         $isPlug = $orderItem->product->requires_temperature || str_contains($st, 'plug') || str_contains($st, 'reefer') || str_contains($st, 'suhu');
                         $isStorage = str_contains($st, 'storage') || str_contains($st, 'penumpukan');
-                        $isStorageFumigasi = $isStorage && (str_contains($st, 'fumiga') || str_contains($st, 'fumi') || !empty($orderItem->order?->fumigasi));
+                        $isStorageFumigasi = $isStorage && (str_contains($st, 'fumiga') || str_contains($st, 'fumi'));
                     }
 
                     $defaultQty = 1;
@@ -867,7 +871,11 @@ class InvoiceController extends Controller
                         $apSt = strtolower($ap->service_type ?? '');
                         $isApPlug = $ap->requires_temperature || str_contains($apSt, 'plug') || str_contains($apSt, 'reefer') || str_contains($apSt, 'suhu');
                         $isApStorage = str_contains($apSt, 'storage') || str_contains($apSt, 'penumpukan');
-                        $isApStorageFumigasi = $isApStorage && (str_contains($apSt, 'fumiga') || str_contains($apSt, 'fumi') || !empty($orderItem->order?->fumigasi));
+                        $isApStorageFumigasi = $isApStorage && (
+                            str_contains($apSt, 'fumiga') || 
+                            str_contains($apSt, 'fumi') || 
+                            ($orderItem->product && (str_contains(strtolower($orderItem->product->service_type ?? ''), 'fumiga') || str_contains(strtolower($orderItem->product->service_type ?? ''), 'fumi')))
+                        );
 
                         $defaultApQty = 1;
                         if ($isApPlug && $orderItem->total_shifts && $orderItem->total_shifts > 0) {
@@ -1492,9 +1500,6 @@ class InvoiceController extends Controller
     public function hasFumigasiService($orderItems): bool
     {
         foreach ($orderItems as $item) {
-            if ($item->relationLoaded('order') && !empty($item->order?->fumigasi)) {
-                return true;
-            }
             if ($item->product) {
                 $st = strtolower($item->product->service_type ?? '');
                 if (str_contains($st, 'fumiga')) {

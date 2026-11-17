@@ -72,11 +72,21 @@ function isStorageService(serviceType?: string): boolean {
     return st.includes('storage') || st.includes('penumpukan');
 }
 
-function isStorageFumigasiService(serviceType?: string, orderFumigasi?: boolean | number | null): boolean {
+function isStorageFumigasiService(serviceType?: string, isFumigasiContainer?: boolean): boolean {
     if (!serviceType) return false;
     const st = serviceType.toLowerCase();
     if (!st.includes('storage') && !st.includes('penumpukan')) return false;
-    return st.includes('fumiga') || st.includes('fumi') || Boolean(orderFumigasi);
+    return st.includes('fumiga') || st.includes('fumi') || Boolean(isFumigasiContainer);
+}
+
+function isItemFumigasi(item?: { product?: { service_type?: string } | null; additional_products?: { service_type?: string }[] | null } | null): boolean {
+    if (!item) return false;
+    const st = (item.product?.service_type || '').toLowerCase();
+    if (st.includes('fumiga') || st.includes('fumi')) return true;
+    return (item.additional_products || []).some((ap) => {
+        const apSt = (ap.service_type || '').toLowerCase();
+        return apSt.includes('fumiga') || apSt.includes('fumi');
+    });
 }
 
 interface StorageCalcInfo {
@@ -322,15 +332,16 @@ export default function CreateInvoice() {
 
     // Deteksi apakah kontainer yang dipilih memiliki layanan jenis Fumigasi
     const hasSelectedFumigasi = useMemo(() => {
+        const checkItemFumigasi = (item: OrderItem) => {
+            const st = (item.product?.service_type || '').toLowerCase();
+            if (st.includes('fumiga')) return true;
+            return (item.additional_products || []).some((ap) =>
+                (ap.service_type || '').toLowerCase().includes('fumiga'),
+            );
+        };
+
         const checkOrderFumigasi = (o: Order) => {
-            if (o.fumigasi) return true;
-            return (o.order_items || []).some((item) => {
-                const st = (item.product?.service_type || '').toLowerCase();
-                if (st.includes('fumiga')) return true;
-                return (item.additional_products || []).some((ap) =>
-                    (ap.service_type || '').toLowerCase().includes('fumiga'),
-                );
-            });
+            return (o.order_items || []).some(checkItemFumigasi);
         };
 
         if (selectedContainers.size === 0) {
@@ -341,15 +352,9 @@ export default function CreateInvoice() {
         }
 
         for (const order of activeOrders) {
-            if (order.fumigasi) return true;
             for (const item of order.order_items || []) {
                 if (selectedContainers.has(item.id)) {
-                    const st = (item.product?.service_type || '').toLowerCase();
-                    if (st.includes('fumiga')) return true;
-                    for (const ap of item.additional_products || []) {
-                        const apSt = (ap.service_type || '').toLowerCase();
-                        if (apSt.includes('fumiga')) return true;
-                    }
+                    if (checkItemFumigasi(item)) return true;
                 }
             }
         }
@@ -584,7 +589,7 @@ export default function CreateInvoice() {
                 if (isPlug && item.total_shifts && item.total_shifts > 0) {
                     initialItemQtys[item.id] = item.total_shifts;
                 } else if (isStorage) {
-                    const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                    const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                     initialItemQtys[item.id] = info.days;
                 }
 
@@ -595,7 +600,7 @@ export default function CreateInvoice() {
                     if (isApPlug && item.total_shifts && item.total_shifts > 0) {
                         initialQtys[`${item.id}:${ap.id}`] = item.total_shifts;
                     } else if (isApStorage) {
-                        const info = getStorageCalcInfo(item, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                        const info = getStorageCalcInfo(item, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                         initialQtys[`${item.id}:${ap.id}`] = info.days;
                     } else {
                         initialQtys[`${item.id}:${ap.id}`] = ap.pivot?.quantity ?? 1;
@@ -640,7 +645,7 @@ export default function CreateInvoice() {
                             if (isPlug && item.total_shifts && item.total_shifts > 0) {
                                 initialItemQtys[item.id] = item.total_shifts;
                             } else if (isStorage) {
-                                const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                                const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                                 initialItemQtys[item.id] = info.days;
                             }
 
@@ -651,7 +656,7 @@ export default function CreateInvoice() {
                                 if (isApPlug && item.total_shifts && item.total_shifts > 0) {
                                     initialQtys[`${item.id}:${ap.id}`] = item.total_shifts;
                                 } else if (isApStorage) {
-                                    const info = getStorageCalcInfo(item, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                                    const info = getStorageCalcInfo(item, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                                     initialQtys[`${item.id}:${ap.id}`] = info.days;
                                 } else {
                                     initialQtys[`${item.id}:${ap.id}`] = ap.pivot?.quantity ?? 1;
@@ -760,7 +765,7 @@ export default function CreateInvoice() {
                         return it.total_shifts;
                     }
                     if (isStorageService(ap.service_type)) {
-                        const info = getStorageCalcInfo(it, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                        const info = getStorageCalcInfo(it, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(it));
                         return info.days;
                     }
                     return ap.pivot?.quantity ?? 1;
@@ -1505,7 +1510,7 @@ export default function CreateInvoice() {
                                                                                         </span>
                                                                                     )}
                                                                                 {isStorageService(item.product?.service_type) && (() => {
-                                                                                    const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                                                                                    const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                                                                                     return (
                                                                                         <span
                                                                                             className={`inline-flex items-center gap-1 rounded text-[10px] font-semibold px-1.5 py-0.5 border cursor-help ${
@@ -1602,7 +1607,7 @@ export default function CreateInvoice() {
                                                                                                             </span>
                                                                                                         )}
                                                                                                     {isStorageService(prod.service_type) && (() => {
-                                                                                                        const info = getStorageCalcInfo(item, prod.service_type, storage_free_hours, storage_fumigasi_free_hours, order.fumigasi);
+                                                                                                        const info = getStorageCalcInfo(item, prod.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                                                                                                         return (
                                                                                                             <span
                                                                                                                 className={`inline-flex items-center gap-1 rounded text-[10px] font-semibold px-1.5 py-0.5 border cursor-help ${

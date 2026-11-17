@@ -101,11 +101,21 @@ function isStorageService(serviceType?: string): boolean {
     return st.includes('storage') || st.includes('penumpukan');
 }
 
-function isStorageFumigasiService(serviceType?: string, orderFumigasi?: boolean | number | null): boolean {
+function isStorageFumigasiService(serviceType?: string, isFumigasiContainer?: boolean): boolean {
     if (!serviceType) return false;
     const st = serviceType.toLowerCase();
     if (!st.includes('storage') && !st.includes('penumpukan')) return false;
-    return st.includes('fumiga') || st.includes('fumi') || Boolean(orderFumigasi);
+    return st.includes('fumiga') || st.includes('fumi') || Boolean(isFumigasiContainer);
+}
+
+function isItemFumigasi(item?: { product?: { service_type?: string } | null; additional_products?: { service_type?: string }[] | null } | null): boolean {
+    if (!item) return false;
+    const st = (item.product?.service_type || '').toLowerCase();
+    if (st.includes('fumiga') || st.includes('fumi')) return true;
+    return (item.additional_products || []).some((ap) => {
+        const apSt = (ap.service_type || '').toLowerCase();
+        return apSt.includes('fumiga') || apSt.includes('fumi');
+    });
 }
 
 interface StorageCalcInfo {
@@ -311,7 +321,7 @@ export default function EditInvoice() {
                     : (isPlug && item.orderItem?.total_shifts && item.orderItem.total_shifts > 0
                         ? item.orderItem.total_shifts
                         : isStorage
-                            ? getStorageCalcInfo(item.orderItem || {}, item.orderItem?.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, (order as any)?.fumigasi).days
+                            ? getStorageCalcInfo(item.orderItem || {}, item.orderItem?.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item.orderItem)).days
                             : 1)
             );
 
@@ -399,7 +409,7 @@ export default function EditInvoice() {
             if (isPlug && targetItem?.total_shifts && targetItem.total_shifts > 0) {
                 setCustomProductQty(targetItem.total_shifts);
             } else if (isStorage && targetItem) {
-                const info = getStorageCalcInfo(targetItem, prod.service_type, storage_free_hours, storage_fumigasi_free_hours, (order as any)?.fumigasi);
+                const info = getStorageCalcInfo(targetItem, prod.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(targetItem));
                 setCustomProductQty(info.days);
             }
         }
@@ -535,7 +545,7 @@ export default function EditInvoice() {
                 isPlug && orderItem.total_shifts && orderItem.total_shifts > 0
                     ? orderItem.total_shifts
                     : isStorage
-                        ? getStorageCalcInfo(orderItem, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, (order as any)?.fumigasi).days
+                        ? getStorageCalcInfo(orderItem, ap.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(orderItem)).days
                         : Number(ap.pivot?.quantity ?? 1);
 
             return {
@@ -551,7 +561,7 @@ export default function EditInvoice() {
         const defaultMainQty = isMainPlug && orderItem.total_shifts && orderItem.total_shifts > 0
             ? orderItem.total_shifts
             : isMainStorage
-                ? getStorageCalcInfo(orderItem, orderItem.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, (order as any)?.fumigasi).days
+                ? getStorageCalcInfo(orderItem, orderItem.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(orderItem)).days
                 : 1;
 
         const newEntry: EditableContainerItem = {
@@ -862,7 +872,7 @@ export default function EditInvoice() {
                                                         </span>
                                                     ) : null}
                                                     {isStorageService(item.product?.service_type) && (() => {
-                                                        const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, (order as any)?.fumigasi);
+                                                        const info = getStorageCalcInfo(item, item.product?.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                                                         return (
                                                             <span
                                                                 className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium border cursor-help ${
@@ -950,7 +960,7 @@ export default function EditInvoice() {
                                                                             </span>
                                                                         )}
                                                                         {isStorageService(prod.service_type) && (() => {
-                                                                            const info = getStorageCalcInfo(item, prod.service_type, storage_free_hours, storage_fumigasi_free_hours, (order as any)?.fumigasi);
+                                                                            const info = getStorageCalcInfo(item, prod.service_type, storage_free_hours, storage_fumigasi_free_hours, isItemFumigasi(item));
                                                                             return (
                                                                                 <span
                                                                                     className={`inline-flex items-center gap-1 rounded text-[10px] font-semibold px-1.5 py-0.5 border cursor-help ${

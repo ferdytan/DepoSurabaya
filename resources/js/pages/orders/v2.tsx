@@ -111,6 +111,7 @@ type OrderParent = {
     customer: Customer;
     shipper: { id: number; name: string };
     fumigasi?: string | null;
+    keterangan?: string | null;
     is_excluded_from_report?: boolean;
 };
 
@@ -991,7 +992,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                     <Table className="w-full table-fixed">
                         <TableHeader className="bg-gray-50/75">
                             <TableRow>
-                                <TableHead className="w-[19%]">
+                                <TableHead className="w-[17%]">
                                     <SortButton
                                         label="Nama Customer"
                                         field="customers.name"
@@ -999,7 +1000,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                         currentDir={filters.sort_dir}
                                     />
                                 </TableHead>
-                                <TableHead className="w-[14%]">
+                                <TableHead className="w-[13%]">
                                     <SortButton
                                         label="Produk"
                                         field="products.service_type"
@@ -1007,7 +1008,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                         currentDir={filters.sort_dir}
                                     />
                                 </TableHead>
-                                <TableHead className="w-[17%]">
+                                <TableHead className="w-[15%]">
                                     <SortButton
                                         label="Nomor Kontainer"
                                         field="container_number"
@@ -1015,16 +1016,17 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                         currentDir={filters.sort_dir}
                                     />
                                 </TableHead>
-                                <TableHead className="w-[13%]">Tanggal Masuk</TableHead>
-                                <TableHead className="w-[13%]">Tanggal Keluar</TableHead>
-                                <TableHead className="w-[11%] text-center">Temperatur</TableHead>
+                                <TableHead className="w-[11%]">Tanggal Masuk</TableHead>
+                                <TableHead className="w-[11%]">Tanggal Keluar</TableHead>
+                                <TableHead className="w-[9%] text-center">Temperatur</TableHead>
+                                <TableHead className="w-[11%]">Fumigator</TableHead>
                                 <TableHead className="w-[13%]">Keterangan</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {orders.data.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+                                    <TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
                                         No orders found.
                                     </TableCell>
                                 </TableRow>
@@ -1047,7 +1049,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                                     }))
                                                 }
                                             >
-                                                <TableCell colSpan={7} className="py-2.5 px-3 font-semibold">
+                                                <TableCell colSpan={8} className="py-2.5 px-3 font-semibold">
                                                     <div className="flex items-center justify-between gap-3">
                                                         {/* Left: Order ID, AJU, Exclude badge, AND Action Buttons directly inline */}
                                                         <div className="flex items-center flex-wrap gap-2">
@@ -1454,9 +1456,27 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                                                 )}
                                                             </TableCell>
 
-                                                            {/* 7. Keterangan (EIR Date, Komoditi, Fumigator, Alasan Dihapus) */}
+                                                            {/* 7. Fumigator */}
+                                                            <TableCell className="py-3">
+                                                                {order.order?.fumigasi ? (
+                                                                    <div className="text-xs text-purple-700 font-medium truncate" title={`Fumigator: ${order.order.fumigasi}`}>
+                                                                        {order.order.fumigasi}
+                                                                    </div>
+                                                                ) : (
+                                                                    <span className="text-gray-300 text-xs">-</span>
+                                                                )}
+                                                            </TableCell>
+
+                                                            {/* 8. Keterangan (Catatan Order, EIR Date, Komoditi, Alasan Dihapus) */}
                                                             <TableCell className="py-3">
                                                                 <div className="flex flex-col gap-1 leading-tight min-w-0">
+                                                                    {/* Catatan / Keterangan Order */}
+                                                                    {order.order?.keterangan && (
+                                                                        <div className="text-xs text-gray-800 font-medium break-words" title={`Catatan: ${order.order.keterangan}`}>
+                                                                            {order.order.keterangan}
+                                                                        </div>
+                                                                    )}
+
                                                                     {/* EIR Date inside Keterangan */}
                                                                     {order.eir_date ? (
                                                                         <div className="inline-flex items-center gap-1 text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded w-fit font-medium">
@@ -1485,14 +1505,6 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                                                         <div className="text-gray-800 truncate" title={`Komoditi: ${order.commodity}`}>
                                                                             <span className="text-gray-400">Kom: </span>
                                                                             <span>{order.commodity}</span>
-                                                                        </div>
-                                                                    )}
-
-                                                                    {/* Fumigator */}
-                                                                    {order.order?.fumigasi && (
-                                                                        <div className="text-xs text-purple-700 truncate" title={`Fumigasi: ${order.order.fumigasi}`}>
-                                                                            <span className="text-purple-400">Fum: </span>
-                                                                            <span>{order.order.fumigasi}</span>
                                                                         </div>
                                                                     )}
 

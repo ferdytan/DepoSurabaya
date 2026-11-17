@@ -103,6 +103,7 @@ type OrderParent = {
     customer: Customer;
     shipper: { id: number; name: string };
     fumigasi: string | null;
+    keterangan?: string | null;
     is_excluded_from_report?: boolean;
 };
 type Order = {
@@ -950,6 +951,7 @@ function getNowLocalISO(): string {
                                     <TableHead>Komoditi</TableHead>
                                     <TableHead>Temperatur</TableHead>
                                     <TableHead>Fumigator</TableHead>
+                                    <TableHead>Keterangan</TableHead>
                                     {isTrashed && <TableHead>Alasan Dihapus</TableHead>}
                                 </TableRow>
 
@@ -957,7 +959,7 @@ function getNowLocalISO(): string {
                             <TableBody>
                                 {orders.data.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={isTrashed ? 11 : 10} className="py-8 text-center text-sm text-muted-foreground">
+                                        <TableCell colSpan={isTrashed ? 12 : 11} className="py-8 text-center text-sm text-muted-foreground">
                                             No orders found.
                                         </TableCell>
                                     </TableRow>
@@ -979,7 +981,7 @@ function getNowLocalISO(): string {
                                                     }
                                                 >
                                                     <TableCell
-                                                        colSpan={isTrashed ? 11 : 10}
+                                                        colSpan={isTrashed ? 12 : 11}
                                                         className="py-2.5 px-3 font-semibold"
                                                     >
                                                         <div className="flex items-center justify-between gap-3">
@@ -1328,6 +1330,9 @@ function getNowLocalISO(): string {
                                                             </TableCell>
                                                             <TableCell className="py-3">
                                                                 {order.order?.fumigasi ? order.order.fumigasi : '-'}
+                                                            </TableCell>
+                                                            <TableCell className="py-3">
+                                                                {order.order?.keterangan ? order.order.keterangan : '-'}
                                                             </TableCell>
                                                         </TableRow>
 

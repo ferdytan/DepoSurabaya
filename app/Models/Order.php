@@ -24,7 +24,8 @@ class Order extends Model
         'shipper_id',
         'no_aju',
         'deleted_reason',
-        'fumigasi', // Tambahkan field fumigasi di sini
+        'fumigasi',
+        'keterangan',
         'is_excluded_from_report',
     ];  
 

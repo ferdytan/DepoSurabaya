@@ -126,8 +126,14 @@ class OrderItem extends Model
                 $st = strtolower($this->product->service_type ?? '');
                 $isFumigasi = str_contains($st, 'fumiga') || str_contains($st, 'fumi');
             }
-            if (!$isFumigasi && $this->relationLoaded('order') && $this->order) {
-                $isFumigasi = !empty($this->order->fumigasi);
+            if (!$isFumigasi && $this->relationLoaded('additionalProducts') && $this->additionalProducts) {
+                foreach ($this->additionalProducts as $ap) {
+                    $st = strtolower($ap->service_type ?? '');
+                    if (str_contains($st, 'fumiga') || str_contains($st, 'fumi')) {
+                        $isFumigasi = true;
+                        break;
+                    }
+                }
             }
             $freeHours = $isFumigasi
                 ? (int) Setting::get('storage_fumigasi_free_hours', 120)

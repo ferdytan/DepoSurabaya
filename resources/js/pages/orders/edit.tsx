@@ -84,7 +84,8 @@ interface OrderItemData {
     vessel?: string;
     price_type?: '20ft' | '40ft' | '45ft' | 'global';
     price_value?: string | number;
-    additional_products: { id: number }[];
+    additional_products: { id: number; pivot?: { price_value?: number } }[];
+    additional_product_prices?: string[];
     rekam_suhu: { tanggal: string; jam_data: { [hour: string]: string } }[];
 }
 
@@ -124,10 +125,15 @@ export default function EditOrder({ order, customers, shippers, return_url: init
         item.rekam_suhu.forEach((rec) => {
             temperatureObj[rec.tanggal] = rec.jam_data;
         });
+        const addPrices = item.additional_product_prices && item.additional_product_prices.length > 0
+            ? item.additional_product_prices
+            : (item.additional_products || []).map((p: any) => `${p.id}:${p.pivot?.price_value ?? 0}`);
+
         return {
             id: item.id,
             product_id: item.product_id ? item.product_id.toString() : '',
             additional_product_ids: item.additional_products.map((p) => p.id.toString()),
+            additional_product_prices: addPrices,
             container_number: item.container_number || '',
             entry_date: item.entry_date ?? '',
             eir_date: item.eir_date ?? '',

@@ -792,8 +792,9 @@ class OrderController extends Controller
                     if (isset($additionalPrices[$productId])) {
                         $priceValue = $additionalPrices[$productId];
                     } else {
-                        // Jika tidak ada, gunakan dari getPriceForType()
-                        $priceValue = $this->getPriceForType($productMain, $itemData['price_type'] ?? 'global', $order);
+                        // Jika tidak ada, cari produk tambahan dan hitung tarifnya
+                        $addProdObj = \App\Models\Product::find($productId);
+                        $priceValue = $addProdObj ? $this->getPriceForType($addProdObj, $itemData['price_type'] ?? 'global', $order) : 0;
                     }
 
                     $syncData[$productId] = [
@@ -1163,19 +1164,10 @@ foreach ($itemData['additional_product_ids'] as $additional_product_id) {
     elseif (isset($existingAdditionalProducts[$productId])) {
         $priceValue = $existingAdditionalProducts[$productId]->pivot->price_value;
     }
-    // Jika tidak ada di input maupun database, gunakan fallback
+    // Jika tidak ada di input maupun database, gunakan fallback getPriceForType
     else {
-        // Ambil harga dari customer_product berdasarkan product_id dan customer_id
-        $customerProduct = \App\Models\CustomerProduct::where('customer_id', $order->customer_id)
-            ->where('product_id', $productId)
-            ->first();
-
-        if ($customerProduct && (isset($customerProduct->price) || isset($customerProduct->custom_global_price))) {
-            $priceValue = (float)($customerProduct->price ?? $customerProduct->custom_global_price);
-        } else {
-            // Jika tidak ada di customer_product, gunakan price dari produk
-            $priceValue = (float)($productMain->price ?? $productMain->price_global ?? 0);
-        }
+        $addProdObj = \App\Models\Product::find($productId);
+        $priceValue = $addProdObj ? $this->getPriceForType($addProdObj, $itemData['price_type'] ?? 'global', $order) : 0;
     }
 
     $syncData[$productId] = [
@@ -1256,7 +1248,8 @@ $orderItem->additionalProducts()->sync($syncData);
                     if (isset($additionalPrices[$productId])) {
                         $priceValue = $additionalPrices[$productId];
                     } else {
-                        $priceValue = $this->getPriceForType($productMain, $itemData['price_type'] ?? 'global', $order);
+                        $addProdObj = \App\Models\Product::find($productId);
+                        $priceValue = $addProdObj ? $this->getPriceForType($addProdObj, $itemData['price_type'] ?? 'global', $order) : 0;
                     }
 
                     $syncData[$productId] = [

@@ -184,21 +184,30 @@ class DashboardController extends Controller
             ->limit($isChecker ? 250 : 35)
             ->get();
 
-        // Tab B: Kontainer belum masuk
+        // Tab B: Kontainer belum masuk (terbaru)
         $dataContainerBelumMasuk = OrderItem::with($relations)
             ->whereNull('entry_date')
+            ->whereNull('exit_date')
             ->latest('created_at')
             ->limit($isChecker ? 250 : 35)
             ->get();
 
-        // Tab C: Kontainer baru saja keluar
+        // Tab C: Kontainer tanpa Gate In terlama (fokus ke yang paling lama masuk/terdaftar di depo tapi belum tercatat gate in)
+        $dataContainerTanpaGateIn = OrderItem::with($relations)
+            ->whereNull('entry_date')
+            ->whereNull('exit_date')
+            ->orderByRaw('COALESCE(eir_date, created_at) ASC')
+            ->limit($isChecker ? 250 : 50)
+            ->get();
+
+        // Tab D: Kontainer baru saja keluar
         $dataContainerBaruKeluar = OrderItem::with($relations)
             ->whereNotNull('exit_date')
             ->latest('exit_date')
             ->limit($isChecker ? 100 : 20)
             ->get();
 
-        // Tab D: Kontainer karantina & fumigasi (khusus Karantina dan widget fumigasi)
+        // Tab E: Kontainer karantina & fumigasi (khusus Karantina dan widget fumigasi)
         $dataContainerFumigasi = OrderItem::with($relations)
             ->where($karantinaCondition)
             ->latest('id')
@@ -225,6 +234,7 @@ class DashboardController extends Controller
                 'container_45ft' => $count45ft,
                 'container_other_size' => $countOtherSize,
                 'container_belum_masuk' => $jumlahContainerBelumMasuk,
+                'container_tanpa_gate_in' => $dataContainerTanpaGateIn->count(),
                 'container_reefer_aktif' => $jumlahReeferAktif,
                 'gate_in_hari_ini' => $gateInHariIni,
                 'gate_out_hari_ini' => $gateOutHariIni,
@@ -245,6 +255,7 @@ class DashboardController extends Controller
             'tables' => [
                 'aktif' => $dataContainerAktif,
                 'belum_masuk' => $dataContainerBelumMasuk,
+                'tanpa_gate_in' => $dataContainerTanpaGateIn,
                 'baru_keluar' => $dataContainerBaruKeluar,
                 'fumigasi' => $dataContainerFumigasi,
             ],

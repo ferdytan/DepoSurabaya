@@ -28,6 +28,10 @@ class InvoiceController extends Controller
 
         $search = $request->input('search', '');
         $trashed = $request->boolean('trashed', false);
+        $type = $request->input('type', '');
+        $status = $request->input('status', '');
+        $month = $request->input('month', '');
+        $year = $request->input('year', '');
 
         $invoices = Invoice::with([
                 'customer' => fn($q) => $q->withTrashed()->select('id', 'name'),
@@ -36,6 +40,51 @@ class InvoiceController extends Controller
             ->withCount('items as items_count')
             ->when($trashed, function ($query) {
                 $query->onlyTrashed();
+            })
+            ->when($type, function ($query) use ($type) {
+                if ($type === 'IN-1') {
+                    $query->where('invoice_number', 'like', 'IN-1%');
+                } elseif ($type === 'IN-2') {
+                    $query->where('invoice_number', 'like', 'IN-2%');
+                }
+            })
+            ->when($status, function ($query) use ($status) {
+                if ($status === 'paid' || $status === 'lunas') {
+                    $query->where(function ($q) {
+                        $q->where('status', 'paid')->orWhere('status', 'Lunas');
+                    });
+                } elseif ($status === 'unpaid' || $status === 'belum_lunas') {
+                    $query->where(function ($q) {
+                        $q->where('status', 'unpaid')->orWhere('status', 'Belum Lunas');
+                    });
+                }
+            })
+            ->when($year || $month, function ($query) use ($year, $month) {
+                if ($year && $month) {
+                    $mPadded = sprintf('%02d', (int)$month);
+                    $ym = "{$year}-{$mPadded}";
+                    $query->where(function ($q) use ($ym, $year, $month) {
+                        $q->where('period_start', 'like', "{$ym}%")
+                          ->orWhere('period_end', 'like', "{$ym}%")
+                          ->orWhere(function ($sub) use ($year, $month) {
+                              $sub->whereYear('created_at', $year)
+                                  ->whereMonth('created_at', (int)$month);
+                          });
+                    });
+                } elseif ($year) {
+                    $query->where(function ($q) use ($year) {
+                        $q->where('period_start', 'like', "{$year}%")
+                          ->orWhere('period_end', 'like', "{$year}%")
+                          ->orWhereYear('created_at', $year);
+                    });
+                } elseif ($month) {
+                    $mPadded = sprintf('%02d', (int)$month);
+                    $query->where(function ($q) use ($mPadded, $month) {
+                        $q->whereRaw("SUBSTRING(period_start, 6, 2) = ?", [$mPadded])
+                          ->orWhereRaw("SUBSTRING(period_end, 6, 2) = ?", [$mPadded])
+                          ->orWhereMonth('created_at', (int)$month);
+                    });
+                }
             })
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
@@ -56,7 +105,14 @@ class InvoiceController extends Controller
             })
             ->orderByDesc('created_at')
             ->paginate(20)
-            ->appends(['search' => $search, 'trashed' => $trashed ? '1' : '']);
+            ->appends([
+                'search' => $search,
+                'trashed' => $trashed ? '1' : '',
+                'type' => $type,
+                'status' => $status,
+                'month' => $month,
+                'year' => $year,
+            ]);
 
         $invoiceIds = $invoices->pluck('id');
 
@@ -112,12 +168,29 @@ class InvoiceController extends Controller
             return $inv;
         });
 
+        $availableYears = Invoice::withTrashed()
+            ->selectRaw("DISTINCT SUBSTRING(period_start, 1, 4) as yr")
+            ->whereNotNull('period_start')
+            ->where('period_start', '!=', '')
+            ->pluck('yr')
+            ->filter(fn($y) => is_numeric($y) && strlen($y) === 4)
+            ->merge([date('Y'), (string)(date('Y') - 1), (string)(date('Y') + 1), '2024', '2025', '2026'])
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->toArray();
+
         return Inertia::render('invoices/index', [
             'invoices' => $invoices,
             'filters' => [
                 'search' => $search,
                 'trashed' => $trashed ? '1' : '',
+                'type' => $type,
+                'status' => $status,
+                'month' => $month,
+                'year' => $year,
             ],
+            'availableYears' => $availableYears,
             'flash' => [
                 'success' => session('success'),
                 'error' => session('error'),

@@ -107,6 +107,7 @@ interface KpiData {
     container_45ft?: number;
     container_other_size: number;
     container_belum_masuk: number;
+    container_tanpa_gate_in?: number;
     container_reefer_aktif?: number;
     gate_in_hari_ini: number;
     gate_out_hari_ini: number;
@@ -153,6 +154,7 @@ interface PageProps {
     tables?: {
         aktif: ContainerItem[];
         belum_masuk: ContainerItem[];
+        tanpa_gate_in?: ContainerItem[];
         baru_keluar: ContainerItem[];
         fumigasi?: ContainerItem[];
     };
@@ -204,9 +206,9 @@ function formatDate(dateStr?: string | null) {
     });
 }
 
-function calculateDwellDays(entryDate?: string | null): number {
-    if (!entryDate) return 0;
-    const diffMs = Date.now() - new Date(entryDate).getTime();
+function calculateDwellDays(dateStr?: string | null): number {
+    if (!dateStr) return 0;
+    const diffMs = Date.now() - new Date(dateStr).getTime();
     if (isNaN(diffMs)) return 0;
     return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
 }
@@ -315,15 +317,17 @@ function AdminOverviewDashboard({
 
     const listAktif = props.tables?.aktif ?? props.dataContainerBelumKeluar ?? [];
     const listBelumMasuk = props.tables?.belum_masuk ?? props.dataContainerBelumMasuk ?? [];
+    const listTanpaGateIn = props.tables?.tanpa_gate_in ?? [];
     const listBaruKeluar = props.tables?.baru_keluar ?? [];
 
-    const [activeTab, setActiveTab] = useState<'aktif' | 'belum_masuk' | 'baru_keluar'>('aktif');
+    const [activeTab, setActiveTab] = useState<'aktif' | 'belum_masuk' | 'tanpa_gate_in' | 'baru_keluar'>('aktif');
 
     const currentList = useMemo(() => {
         if (activeTab === 'aktif') return listAktif;
         if (activeTab === 'belum_masuk') return listBelumMasuk;
+        if (activeTab === 'tanpa_gate_in') return listTanpaGateIn;
         return listBaruKeluar;
-    }, [activeTab, listAktif, listBelumMasuk, listBaruKeluar]);
+    }, [activeTab, listAktif, listBelumMasuk, listTanpaGateIn, listBaruKeluar]);
 
     const filteredList = currentList;
 
@@ -650,6 +654,22 @@ function AdminOverviewDashboard({
 
                             <button
                                 type="button"
+                                onClick={() => setActiveTab('tanpa_gate_in')}
+                                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                                    activeTab === 'tanpa_gate_in'
+                                        ? 'bg-amber-600 text-white shadow-sm'
+                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
+                                }`}
+                            >
+                                <AlertCircle className="h-4 w-4" />
+                                Tanpa Gate In (Terlama)
+                                <span className={`ml-1 rounded-full px-2 py-0.5 text-xs ${activeTab === 'tanpa_gate_in' ? 'bg-amber-500 text-white' : 'bg-amber-100 text-amber-800 font-bold'}`}>
+                                    {listTanpaGateIn.length}
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
                                 onClick={() => setActiveTab('baru_keluar')}
                                 className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
                                     activeTab === 'baru_keluar'
@@ -678,9 +698,17 @@ function AdminOverviewDashboard({
                                     <th className="px-4 py-3">Layanan</th>
                                     <th className="px-4 py-3">Komoditas</th>
                                     <th className="px-4 py-3">
-                                        {activeTab === 'baru_keluar' ? 'Exit Date' : 'Entry Date'}
+                                        {activeTab === 'baru_keluar'
+                                            ? 'Exit Date'
+                                            : activeTab === 'tanpa_gate_in'
+                                            ? 'Tgl Dibuat / EIR'
+                                            : 'Entry Date'}
                                     </th>
-                                    {activeTab === 'aktif' && <th className="px-4 py-3">Lama Inap</th>}
+                                    {(activeTab === 'aktif' || activeTab === 'tanpa_gate_in') && (
+                                        <th className="px-4 py-3">
+                                            {activeTab === 'tanpa_gate_in' ? 'Lama Tertahan' : 'Lama Inap'}
+                                        </th>
+                                    )}
                                     <th className="px-4 py-3">Status</th>
                                     <th className="px-4 py-3 text-center">Aksi</th>
                                 </tr>
@@ -688,13 +716,17 @@ function AdminOverviewDashboard({
                             <tbody className="divide-y divide-gray-100 bg-white">
                                 {filteredList.length === 0 ? (
                                     <tr>
-                                        <td colSpan={activeTab === 'aktif' ? 10 : 9} className="py-12 text-center text-sm text-gray-400">
+                                        <td colSpan={activeTab === 'aktif' || activeTab === 'tanpa_gate_in' ? 10 : 9} className="py-12 text-center text-sm text-gray-400">
                                             Tidak ada data kontainer pada kategori ini.
                                         </td>
                                     </tr>
                                 ) : (
                                     filteredList.map((item, idx) => {
-                                        const dwellDays = calculateDwellDays(item.entry_date);
+                                        const dwellDays = calculateDwellDays(
+                                            activeTab === 'tanpa_gate_in'
+                                                ? (item.created_at || item.eir_date)
+                                                : item.entry_date
+                                        );
                                         const hasFumigasi = !!(item.order?.fumigasi && item.order.fumigasi.trim() !== '');
 
                                         return (
@@ -735,9 +767,13 @@ function AdminOverviewDashboard({
                                                     {item.commodity || '-'}
                                                 </td>
                                                 <td className="px-4 py-3 text-sm text-slate-800 font-normal">
-                                                    {activeTab === 'baru_keluar' ? formatDate(item.exit_date) : formatDate(item.entry_date)}
+                                                    {activeTab === 'baru_keluar'
+                                                        ? formatDate(item.exit_date)
+                                                        : activeTab === 'tanpa_gate_in'
+                                                        ? formatDate(item.created_at || item.eir_date)
+                                                        : formatDate(item.entry_date)}
                                                 </td>
-                                                {activeTab === 'aktif' && (
+                                                {(activeTab === 'aktif' || activeTab === 'tanpa_gate_in') && (
                                                     <td className="px-4 py-3 text-xs">
                                                         <span
                                                             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold border ${
@@ -748,7 +784,7 @@ function AdminOverviewDashboard({
                                                                     : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                                             }`}
                                                         >
-                                                            {dwellDays} Hari
+                                                            {dwellDays} Hari {activeTab === 'tanpa_gate_in' ? 'Tertahan' : ''}
                                                         </span>
                                                     </td>
                                                 )}
@@ -764,6 +800,11 @@ function AdminOverviewDashboard({
                                                                 Pending
                                                             </span>
                                                         )}
+                                                        {activeTab === 'tanpa_gate_in' && (
+                                                            <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 border border-rose-200">
+                                                                Belum Gate In
+                                                            </span>
+                                                        )}
                                                         {activeTab === 'baru_keluar' && (
                                                             <span className="inline-flex items-center rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700 border border-purple-200">
                                                                 Gate Out
@@ -777,15 +818,26 @@ function AdminOverviewDashboard({
                                                     </div>
                                                 </td>
                                                 <td className="px-4 py-3 text-center">
-                                                    <a
-                                                        href={`/orders/item/${item.id}`}
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline"
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                    >
-                                                        Detail
-                                                        <ExternalLink className="h-3 w-3" />
-                                                    </a>
+                                                    <div className="inline-flex items-center gap-2">
+                                                        {activeTab === 'tanpa_gate_in' && item.order?.id && (
+                                                            <a
+                                                                href={`/orders/${item.order.id}/edit`}
+                                                                className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5"
+                                                                title="Input Tanggal Masuk (Gate In)"
+                                                            >
+                                                                Input Gate In
+                                                            </a>
+                                                        )}
+                                                        <a
+                                                            href={`/orders/item/${item.id}`}
+                                                            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                        >
+                                                            Detail
+                                                            <ExternalLink className="h-3 w-3" />
+                                                        </a>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );
@@ -798,7 +850,7 @@ function AdminOverviewDashboard({
                     {/* Table Footer */}
                     <div className="flex items-center justify-between border-t border-gray-100 p-4 text-xs text-gray-500 bg-white">
                         <span>
-                            Menampilkan {currentList.length} kontainer terbaru
+                            Menampilkan {currentList.length} kontainer {activeTab === 'tanpa_gate_in' ? 'tertahan tanpa gate in (terlama)' : 'terbaru'}
                         </span>
                         <Link href="/orders" className="font-semibold text-blue-600 hover:underline">
                             Buka Order Management Penuh →

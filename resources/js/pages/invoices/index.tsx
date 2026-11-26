@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { RotateCcw, Trash2, Pencil, Plus, Search, Receipt, CheckCircle2, Clock, Eye } from 'lucide-react';
+import { RotateCcw, Trash2, Pencil, Plus, Search, Receipt, CheckCircle2, Clock, Eye, Filter, Calendar } from 'lucide-react';
 
 // Types
 interface FlashProps {
@@ -69,7 +69,12 @@ interface PageProps {
     filters: {
         search?: string;
         trashed?: string;
+        type?: string;
+        status?: string;
+        month?: string;
+        year?: string;
     };
+    availableYears?: string[];
     flash?: FlashProps;
     auth: {
         user: {
@@ -85,9 +90,24 @@ interface PageProps {
     };
 }
 
+const MONTH_OPTIONS = [
+    { value: '01', label: 'Januari' },
+    { value: '02', label: 'Februari' },
+    { value: '03', label: 'Maret' },
+    { value: '04', label: 'April' },
+    { value: '05', label: 'Mei' },
+    { value: '06', label: 'Juni' },
+    { value: '07', label: 'Juli' },
+    { value: '08', label: 'Agustus' },
+    { value: '09', label: 'September' },
+    { value: '10', label: 'Oktober' },
+    { value: '11', label: 'November' },
+    { value: '12', label: 'Desember' },
+];
+
 export default function InvoicesIndex() {
     const page = usePage<PageProps>();
-    const { invoices, filters, flash } = page.props;
+    const { invoices, filters, availableYears, flash } = page.props;
     const user = page.props.auth?.user;
     const roleId = user?.role_id;
     const roleName = user?.role?.name;
@@ -97,6 +117,10 @@ export default function InvoicesIndex() {
 
     const [search, setSearch] = useState(filters?.search || '');
     const [isTrashed, setIsTrashed] = useState(!!filters?.trashed);
+    const [type, setType] = useState(filters?.type || '');
+    const [status, setStatus] = useState(filters?.status || '');
+    const [month, setMonth] = useState(filters?.month || '');
+    const [year, setYear] = useState(filters?.year || '');
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [invoiceIdToDelete, setInvoiceIdToDelete] = useState<number | null>(null);
     const [deleteReason, setDeleteReason] = useState('');
@@ -105,21 +129,62 @@ export default function InvoicesIndex() {
     const [reuseModalOpen, setReuseModalOpen] = useState(false);
     const [invoiceToReuse, setInvoiceToReuse] = useState<Invoice | null>(null);
 
-    // Sync isTrashed with filters.trashed from server
+    // Sync with filters from server
     useEffect(() => {
         setIsTrashed(!!filters?.trashed);
-    }, [filters?.trashed]);
+        setSearch(filters?.search || '');
+        setType(filters?.type || '');
+        setStatus(filters?.status || '');
+        setMonth(filters?.month || '');
+        setYear(filters?.year || '');
+    }, [filters]);
 
-    const handleSearch = () => {
+    const applyFilters = (overrides?: {
+        search?: string;
+        type?: string;
+        status?: string;
+        month?: string;
+        year?: string;
+        trashed?: boolean;
+    }) => {
+        const newSearch = overrides?.search !== undefined ? overrides.search : search;
+        const newType = overrides?.type !== undefined ? overrides.type : type;
+        const newStatus = overrides?.status !== undefined ? overrides.status : status;
+        const newMonth = overrides?.month !== undefined ? overrides.month : month;
+        const newYear = overrides?.year !== undefined ? overrides.year : year;
+        const newTrashed = overrides?.trashed !== undefined ? overrides.trashed : isTrashed;
+
         router.get(
             '/invoices',
-            { search, trashed: isTrashed ? '1' : undefined },
+            {
+                search: newSearch || undefined,
+                trashed: newTrashed ? '1' : undefined,
+                type: newType || undefined,
+                status: newStatus || undefined,
+                month: newMonth || undefined,
+                year: newYear || undefined,
+            },
             {
                 preserveState: true,
                 replace: true,
             },
         );
     };
+
+    const handleResetFilters = () => {
+        setSearch('');
+        setType('');
+        setStatus('');
+        setMonth('');
+        setYear('');
+        router.get(
+            '/invoices',
+            { trashed: isTrashed ? '1' : undefined },
+            { preserveState: true, replace: true }
+        );
+    };
+
+    const hasActiveFilters = Boolean(search || type || status || month || year);
 
     const handleDeleteClick = (id: number) => {
         if (!canDeleteRestore) {
@@ -180,9 +245,7 @@ export default function InvoicesIndex() {
     const toggleTrashed = () => {
         const newTrashed = !isTrashed;
         setIsTrashed(newTrashed);
-        router.get('/invoices', { trashed: newTrashed ? '1' : undefined, search }, {
-            preserveState: true,
-        });
+        applyFilters({ trashed: newTrashed });
     };
 
     return (
@@ -235,7 +298,8 @@ export default function InvoicesIndex() {
                     </div>
 
                     {/* Unified Search & Filter Card */}
-                    <div className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-xs">
+                    <div className="rounded-xl border border-gray-200 bg-white p-3.5 shadow-xs space-y-3">
+                        {/* Row 1: Search & Action Buttons */}
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                             <div className="relative flex-1">
                                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
@@ -244,33 +308,117 @@ export default function InvoicesIndex() {
                                     placeholder="Cari berdasarkan nomor invoice, nama customer, atau kontainer... (Tekan Enter)"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                                    onKeyDown={(e) => e.key === 'Enter' && applyFilters({ search })}
                                     className="pl-9 h-9 text-xs"
                                 />
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
                                 <Button
                                     size="sm"
-                                    onClick={handleSearch}
-                                    className="h-9 text-xs px-4 bg-gray-900 hover:bg-black text-white gap-1.5 font-medium"
+                                    onClick={() => applyFilters({ search })}
+                                    className="h-9 text-xs px-4 bg-gray-900 hover:bg-black text-white gap-1.5 font-medium cursor-pointer"
                                 >
                                     <Search className="h-3.5 w-3.5" />
                                     Cari
                                 </Button>
-                                {search && (
+                                {hasActiveFilters && (
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        onClick={() => {
-                                            setSearch('');
-                                            router.get('/invoices', { trashed: isTrashed ? '1' : undefined });
-                                        }}
-                                        className="h-9 text-xs px-3"
+                                        onClick={handleResetFilters}
+                                        className="h-9 text-xs px-3 gap-1.5 text-gray-600 hover:text-gray-900 cursor-pointer"
                                     >
-                                        Reset
+                                        <RotateCcw className="h-3.5 w-3.5" />
+                                        Reset Filter
                                     </Button>
                                 )}
                             </div>
+                        </div>
+
+                        {/* Row 2: Filter Controls (IN-1/IN-2, Status, Bulan, Tahun) */}
+                        <div className="pt-2.5 border-t border-gray-100 flex flex-wrap items-center gap-2.5">
+                            <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                                <Filter className="h-3.5 w-3.5 text-gray-400" />
+                                <span>Filter:</span>
+                            </div>
+
+                            {/* 1. Filter Tipe Invoice (IN-1 / IN-2) */}
+                            <select
+                                value={type}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setType(val);
+                                    applyFilters({ type: val });
+                                }}
+                                className="h-8.5 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-2xs hover:border-gray-400 focus:border-gray-900 focus:outline-none cursor-pointer"
+                            >
+                                <option value="">Semua Tipe (IN-1 & IN-2)</option>
+                                <option value="IN-1">IN-1 (Fumigasi)</option>
+                                <option value="IN-2">IN-2 (Non-Fumigasi)</option>
+                            </select>
+
+                            {/* 2. Filter Status Pembayaran (Lunas / Belum Lunas) */}
+                            <select
+                                value={status}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setStatus(val);
+                                    applyFilters({ status: val });
+                                }}
+                                className="h-8.5 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-2xs hover:border-gray-400 focus:border-gray-900 focus:outline-none cursor-pointer"
+                            >
+                                <option value="">Semua Status</option>
+                                <option value="paid">Lunas (Paid)</option>
+                                <option value="unpaid">Belum Lunas (Unpaid)</option>
+                            </select>
+
+                            {/* 3. Filter Bulan (Periode) */}
+                            <div className="flex items-center gap-1.5">
+                                <Calendar className="h-3.5 w-3.5 text-gray-400" />
+                                <select
+                                    value={month}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setMonth(val);
+                                        applyFilters({ month: val });
+                                    }}
+                                    className="h-8.5 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-2xs hover:border-gray-400 focus:border-gray-900 focus:outline-none cursor-pointer"
+                                >
+                                    <option value="">Semua Bulan (Periode)</option>
+                                    {MONTH_OPTIONS.map((m) => (
+                                        <option key={m.value} value={m.value}>
+                                            {m.value} - {m.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* 4. Filter Tahun (Periode) */}
+                            <select
+                                value={year}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setYear(val);
+                                    applyFilters({ year: val });
+                                }}
+                                className="h-8.5 rounded-lg border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-2xs hover:border-gray-400 focus:border-gray-900 focus:outline-none cursor-pointer"
+                            >
+                                <option value="">Semua Tahun (Periode)</option>
+                                {(availableYears && availableYears.length > 0 ? availableYears : ['2027', '2026', '2025', '2024']).map((y) => (
+                                    <option key={y} value={y}>
+                                        Tahun {y}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {/* Active Filters Summary */}
+                            {hasActiveFilters && (
+                                <div className="flex items-center gap-1.5 ml-auto text-xs text-gray-500">
+                                    <span>
+                                        Ditemukan: <strong className="text-gray-800 font-semibold">{invoices?.total ?? invoices?.data?.length ?? 0}</strong> invoice
+                                    </span>
+                                </div>
+                            )}
                         </div>
                     </div>
 

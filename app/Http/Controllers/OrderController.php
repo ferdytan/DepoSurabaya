@@ -193,9 +193,9 @@ class OrderController extends Controller
             $data['entry_by_user'] = $isSuperAdmin && $item->entryByUser ? ['id' => $item->entryByUser->id, 'name' => $item->entryByUser->name] : null;
             $data['exit_by_user'] = $isSuperAdmin && $item->exitByUser ? ['id' => $item->exitByUser->id, 'name' => $item->exitByUser->name] : null;
             $data['temperature_by_user'] = $isSuperAdmin && $item->temperatureByUser ? ['id' => $item->temperatureByUser->id, 'name' => $item->temperatureByUser->name] : null;
-            $data['entry_recorded_at'] = $isSuperAdmin && $item->entry_recorded_at ? $item->entry_recorded_at->format('Y-m-d H:i:s') : null;
-            $data['exit_recorded_at'] = $isSuperAdmin && $item->exit_recorded_at ? $item->exit_recorded_at->format('Y-m-d H:i:s') : null;
-            $data['temperature_recorded_at'] = $isSuperAdmin && $item->temperature_recorded_at ? $item->temperature_recorded_at->format('Y-m-d H:i:s') : null;
+            $data['entry_recorded_at'] = $isSuperAdmin && $item->entry_recorded_at ? $item->entry_recorded_at->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : null;
+            $data['exit_recorded_at'] = $isSuperAdmin && $item->exit_recorded_at ? $item->exit_recorded_at->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : null;
+            $data['temperature_recorded_at'] = $isSuperAdmin && $item->temperature_recorded_at ? $item->temperature_recorded_at->copy()->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') : null;
 
             return $data;
         });
@@ -1692,6 +1692,14 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
         abort(403, 'Akses ditolak. Riwayat pemrosesan data hanya dapat dilihat oleh Super Admin.');
     }
 
+    $formatGmt7 = function ($dateTime) {
+        if (!$dateTime) return null;
+        $carbon = $dateTime instanceof \Carbon\Carbon || $dateTime instanceof \DateTimeInterface
+            ? $dateTime->copy()
+            : \Carbon\Carbon::parse($dateTime);
+        return $carbon->timezone('Asia/Jakarta')->format('d/m/Y H:i:s');
+    };
+
     $logs = ActivityLog::where('model_type', 'OrderItem')
         ->where('model_id', $orderItem->id)
         ->with('user:id,name')
@@ -1699,26 +1707,92 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
         ->take(50)
         ->get();
 
+    // 1. Cari log Plug In (action 'plug_in' atau 'start_plug_in')
+    $plugInLog = ActivityLog::where('model_type', 'OrderItem')
+        ->where('model_id', $orderItem->id)
+        ->whereIn('action', ['plug_in', 'start_plug_in'])
+        ->with('user:id,name')
+        ->latest()
+        ->first();
+
+    if (!$plugInLog && $orderItem->start_plug_in) {
+        $plugInLog = ActivityLog::where('model_type', 'OrderItem')
+            ->where('model_id', $orderItem->id)
+            ->where('action', 'update_plug_times')
+            ->whereNotNull('new_values->start_plug_in')
+            ->with('user:id,name')
+            ->latest()
+            ->first();
+    }
+
+    $plugInByUser = null;
+    $plugInRecordedAt = null;
+    if ($plugInLog) {
+        $plugInByUser = [
+            'id' => $plugInLog->user_id,
+            'name' => $plugInLog->user?->name ?? ($plugInLog->new_values['user_name'] ?? 'Petugas'),
+        ];
+        $plugInRecordedAt = $formatGmt7($plugInLog->created_at);
+    } elseif ($orderItem->start_plug_in && $orderItem->temperatureByUser) {
+        $plugInByUser = [
+            'id' => $orderItem->temperatureByUser->id,
+            'name' => $orderItem->temperatureByUser->name,
+        ];
+        $plugInRecordedAt = $formatGmt7($orderItem->temperature_recorded_at);
+    }
+
+    // 2. Cari log Plug Out (action 'plug_out')
+    $plugOutLog = ActivityLog::where('model_type', 'OrderItem')
+        ->where('model_id', $orderItem->id)
+        ->where('action', 'plug_out')
+        ->with('user:id,name')
+        ->latest()
+        ->first();
+
+    if (!$plugOutLog && $orderItem->plug_out) {
+        $plugOutLog = ActivityLog::where('model_type', 'OrderItem')
+            ->where('model_id', $orderItem->id)
+            ->where('action', 'update_plug_times')
+            ->whereNotNull('new_values->plug_out')
+            ->with('user:id,name')
+            ->latest()
+            ->first();
+    }
+
+    $plugOutByUser = null;
+    $plugOutRecordedAt = null;
+    if ($plugOutLog) {
+        $plugOutByUser = [
+            'id' => $plugOutLog->user_id,
+            'name' => $plugOutLog->user?->name ?? ($plugOutLog->new_values['user_name'] ?? 'Petugas'),
+        ];
+        $plugOutRecordedAt = $formatGmt7($plugOutLog->created_at);
+    }
+
     return response()->json([
         'container_number' => $orderItem->container_number,
         'entry_date' => $orderItem->entry_date,
         'entry_by_user' => $orderItem->entryByUser ? ['id' => $orderItem->entryByUser->id, 'name' => $orderItem->entryByUser->name] : null,
-        'entry_recorded_at' => $orderItem->entry_recorded_at ? $orderItem->entry_recorded_at->format('d/m/Y H:i:s') : null,
+        'entry_recorded_at' => $formatGmt7($orderItem->entry_recorded_at),
         'exit_date' => $orderItem->exit_date,
         'exit_by_user' => $orderItem->exitByUser ? ['id' => $orderItem->exitByUser->id, 'name' => $orderItem->exitByUser->name] : null,
-        'exit_recorded_at' => $orderItem->exit_recorded_at ? $orderItem->exit_recorded_at->format('d/m/Y H:i:s') : null,
+        'exit_recorded_at' => $formatGmt7($orderItem->exit_recorded_at),
         'temperature_by_user' => $orderItem->temperatureByUser ? ['id' => $orderItem->temperatureByUser->id, 'name' => $orderItem->temperatureByUser->name] : null,
-        'temperature_recorded_at' => $orderItem->temperature_recorded_at ? $orderItem->temperature_recorded_at->format('d/m/Y H:i:s') : null,
+        'temperature_recorded_at' => $formatGmt7($orderItem->temperature_recorded_at),
+        'plug_in_by_user' => $plugInByUser,
+        'plug_in_recorded_at' => $plugInRecordedAt,
+        'plug_out_by_user' => $plugOutByUser,
+        'plug_out_recorded_at' => $plugOutRecordedAt,
         'start_plug_in' => $orderItem->start_plug_in,
         'plug_out' => $orderItem->plug_out,
-        'logs' => $logs->map(function ($log) {
+        'logs' => $logs->map(function ($log) use ($formatGmt7) {
             return [
                 'id' => $log->id,
                 'action' => $log->action,
                 'user_name' => $log->user?->name ?? ($log->new_values['user_name'] ?? 'Sistem'),
                 'old_values' => $log->old_values,
                 'new_values' => $log->new_values,
-                'created_at' => $log->created_at ? $log->created_at->format('d/m/Y H:i:s') : null,
+                'created_at' => $formatGmt7($log->created_at),
             ];
         }),
     ]);

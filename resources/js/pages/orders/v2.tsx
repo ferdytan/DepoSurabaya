@@ -343,6 +343,10 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
         exit_recorded_at?: string | null;
         temperature_by_user?: { id: number; name: string } | null;
         temperature_recorded_at?: string | null;
+        plug_in_by_user?: { id: number; name: string } | null;
+        plug_in_recorded_at?: string | null;
+        plug_out_by_user?: { id: number; name: string } | null;
+        plug_out_recorded_at?: string | null;
         start_plug_in?: string | null;
         plug_out?: string | null;
         logs: Array<{
@@ -1983,10 +1987,10 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                     <DialogHeader className="pr-8 text-left shrink-0 border-b pb-3">
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
                             <ShieldCheck className="h-5 w-5 text-indigo-600" />
-                            <span>Riwayat Petugas &mdash; Kontainer {activityLogData?.container_number || '...'}</span>
+                            <span>Audit Log Petugas &mdash; Kontainer {activityLogData?.container_number || '...'}</span>
                         </DialogTitle>
                         <p className="text-xs text-gray-500 mt-1">
-                            Log audit pemrosesan Gate In, Gate Out, dan Entry Suhu (khusus Super Admin).
+                            Informasi pencatatan dan perubahan data Gate In, Gate Out, dan Entry Suhu (Khusus Super Admin).
                         </p>
                     </DialogHeader>
 
@@ -2028,16 +2032,74 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                     </div>
 
                                     <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-2.5">
-                                        <span className="text-[11px] font-semibold text-sky-800 uppercase block tracking-wider">Suhu / Plug In</span>
-                                        <div className="text-xs font-bold text-gray-900 mt-0.5">
-                                            {activityLogData.start_plug_in ? `Plug In: ${formatDate(activityLogData.start_plug_in)}` : 'Suhu Terakhir'}
-                                        </div>
-                                        <div className="text-[11px] text-gray-600 mt-1 flex items-center gap-1">
-                                            <UserIcon className="h-3 w-3 text-sky-600 shrink-0" />
-                                            <span className="truncate">{activityLogData.temperature_by_user?.name || 'Tidak tercatat'}</span>
-                                        </div>
-                                        {activityLogData.temperature_recorded_at && (
-                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.temperature_recorded_at}</span>
+                                        <span className="text-[11px] font-semibold text-sky-800 uppercase block tracking-wider">Suhu / Plug In & Out</span>
+                                        
+                                        {!activityLogData.start_plug_in && !activityLogData.plug_out && !activityLogData.plug_in_by_user && !activityLogData.plug_out_by_user ? (
+                                            <div className="mt-1">
+                                                <div className="text-xs font-bold text-gray-900">
+                                                    {activityLogData.temperature_by_user ? 'Suhu Terakhir' : '-'}
+                                                </div>
+                                                <div className="text-[11px] text-gray-600 mt-1 flex items-center gap-1">
+                                                    <UserIcon className="h-3 w-3 text-sky-600 shrink-0" />
+                                                    <span className="truncate">{activityLogData.temperature_by_user?.name || 'Tidak tercatat'}</span>
+                                                </div>
+                                                {activityLogData.temperature_recorded_at && (
+                                                    <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.temperature_recorded_at}</span>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div className="space-y-2 mt-1">
+                                                {/* Plug In Section */}
+                                                <div>
+                                                    <div className="text-xs font-bold text-gray-900">
+                                                        Plug In: {activityLogData.start_plug_in ? formatDate(activityLogData.start_plug_in) : '-'}
+                                                    </div>
+                                                    <div className="text-[11px] text-gray-600 mt-0.5 flex items-center gap-1">
+                                                        <UserIcon className="h-3 w-3 text-sky-600 shrink-0" />
+                                                        <span className="truncate">
+                                                            Petugas: <strong className="font-semibold text-gray-800">{activityLogData.plug_in_by_user?.name || (activityLogData.start_plug_in ? (activityLogData.temperature_by_user?.name || 'Tidak tercatat') : '-')}</strong>
+                                                        </span>
+                                                    </div>
+                                                    {activityLogData.plug_in_recorded_at && (
+                                                        <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.plug_in_recorded_at}</span>
+                                                    )}
+                                                </div>
+
+                                                {/* Plug Out Section */}
+                                                {(activityLogData.plug_out || activityLogData.plug_out_by_user) && (
+                                                    <div className="pt-1.5 border-t border-sky-200/70">
+                                                        <div className="text-xs font-bold text-gray-900">
+                                                            Plug Out: {activityLogData.plug_out ? formatDate(activityLogData.plug_out) : '-'}
+                                                        </div>
+                                                        <div className="text-[11px] text-gray-600 mt-0.5 flex items-center gap-1">
+                                                            <UserIcon className="h-3 w-3 text-rose-600 shrink-0" />
+                                                            <span className="truncate">
+                                                                Petugas: <strong className="font-semibold text-gray-800">{activityLogData.plug_out_by_user?.name || 'Tidak tercatat'}</strong>
+                                                            </span>
+                                                        </div>
+                                                        {activityLogData.plug_out_recorded_at && (
+                                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.plug_out_recorded_at}</span>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {/* Catat Suhu Terakhir jika petugas pencatat suhu berbeda */}
+                                                {activityLogData.temperature_by_user &&
+                                                    activityLogData.temperature_by_user.name !== activityLogData.plug_in_by_user?.name &&
+                                                    activityLogData.temperature_by_user.name !== activityLogData.plug_out_by_user?.name && (
+                                                    <div className="pt-1.5 border-t border-sky-200/70 text-[11px] text-gray-600">
+                                                        <div className="flex items-center gap-1">
+                                                            <UserIcon className="h-3 w-3 text-gray-500 shrink-0" />
+                                                            <span className="truncate">
+                                                                Catat Suhu: <strong className="font-semibold text-gray-800">{activityLogData.temperature_by_user.name}</strong>
+                                                            </span>
+                                                        </div>
+                                                        {activityLogData.temperature_recorded_at && (
+                                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.temperature_recorded_at}</span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
                                         )}
                                     </div>
                                 </div>

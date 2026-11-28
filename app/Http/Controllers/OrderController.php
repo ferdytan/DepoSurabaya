@@ -1697,7 +1697,11 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
         $carbon = $dateTime instanceof \Carbon\Carbon || $dateTime instanceof \DateTimeInterface
             ? $dateTime->copy()
             : \Carbon\Carbon::parse($dateTime);
-        return $carbon->timezone('Asia/Jakarta')->format('d/m/Y H:i:s');
+        $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $tz = $carbon->timezone('Asia/Jakarta');
+        $mIdx = (int) $tz->format('n') - 1;
+        $monthName = $months[$mIdx] ?? $tz->format('M');
+        return $tz->format('d') . ' ' . $monthName . ' ' . $tz->format('Y, H:i:s');
     };
 
     $logs = ActivityLog::where('model_type', 'OrderItem')

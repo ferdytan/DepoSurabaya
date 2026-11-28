@@ -210,7 +210,7 @@ function formatDate(dateStr?: string | null) {
     const cleanStr = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
     const date = new Date(cleanStr);
     if (isNaN(date.getTime())) return '-';
-    const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     const day = date.getDate().toString().padStart(2, '0');
     const month = monthShort[date.getMonth()];
     const year = date.getFullYear();
@@ -1983,7 +1983,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
 
             {/* Modal Riwayat Log Petugas (Khusus Super Admin) */}
             <Dialog open={isActivityLogOpen} onOpenChange={setIsActivityLogOpen}>
-                <DialogContent className="w-[95vw] sm:max-w-2xl p-4 sm:p-6 max-h-[90vh] flex flex-col">
+                <DialogContent className="w-[95vw] sm:max-w-4xl p-4 sm:p-6 max-h-[90vh] flex flex-col">
                     <DialogHeader className="pr-8 text-left shrink-0 border-b pb-3">
                         <DialogTitle className="flex items-center gap-2 text-base font-bold text-gray-900">
                             <ShieldCheck className="h-5 w-5 text-indigo-600" />
@@ -2001,105 +2001,73 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                             <div className="text-center py-8 text-sm text-gray-500">Data log tidak ditemukan.</div>
                         ) : (
                             <>
-                                {/* Ringkasan Status Saat Ini */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                                    <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-2.5">
+                                {/* Ringkasan Status Saat Ini (4 Card Terpisah) */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                    {/* Card 1: Gate In */}
+                                    <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-3">
                                         <span className="text-[11px] font-semibold text-blue-800 uppercase block tracking-wider">Gate In</span>
-                                        <div className="text-xs font-bold text-gray-900 mt-0.5">
+                                        <div className="text-xs font-bold text-gray-900 mt-1">
                                             {activityLogData.entry_date ? formatDate(activityLogData.entry_date) : '-'}
                                         </div>
-                                        <div className="text-[11px] text-gray-600 mt-1 flex items-center gap-1">
-                                            <UserIcon className="h-3 w-3 text-blue-600 shrink-0" />
-                                            <span className="truncate">{activityLogData.entry_by_user?.name || 'Tidak tercatat'}</span>
+                                        <div className="text-[11px] text-gray-600 mt-1.5 flex items-center gap-1.5">
+                                            <UserIcon className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                                            <span className="truncate">
+                                                Petugas: <strong className="font-semibold text-gray-800">{activityLogData.entry_by_user?.name || 'Tidak tercatat'}</strong>
+                                            </span>
                                         </div>
                                         {activityLogData.entry_recorded_at && (
-                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.entry_recorded_at}</span>
+                                            <span className="text-[10px] text-gray-400 block mt-1">Input: {activityLogData.entry_recorded_at}</span>
                                         )}
                                     </div>
 
-                                    <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-2.5">
+                                    {/* Card 2: Gate Out */}
+                                    <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3">
                                         <span className="text-[11px] font-semibold text-amber-800 uppercase block tracking-wider">Gate Out</span>
-                                        <div className="text-xs font-bold text-gray-900 mt-0.5">
+                                        <div className="text-xs font-bold text-gray-900 mt-1">
                                             {activityLogData.exit_date ? formatDate(activityLogData.exit_date) : '-'}
                                         </div>
-                                        <div className="text-[11px] text-gray-600 mt-1 flex items-center gap-1">
-                                            <UserIcon className="h-3 w-3 text-amber-600 shrink-0" />
-                                            <span className="truncate">{activityLogData.exit_by_user?.name || 'Tidak tercatat'}</span>
+                                        <div className="text-[11px] text-gray-600 mt-1.5 flex items-center gap-1.5">
+                                            <UserIcon className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                            <span className="truncate">
+                                                Petugas: <strong className="font-semibold text-gray-800">{activityLogData.exit_by_user?.name || 'Tidak tercatat'}</strong>
+                                            </span>
                                         </div>
                                         {activityLogData.exit_recorded_at && (
-                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.exit_recorded_at}</span>
+                                            <span className="text-[10px] text-gray-400 block mt-1">Input: {activityLogData.exit_recorded_at}</span>
                                         )}
                                     </div>
 
-                                    <div className="bg-sky-50/70 border border-sky-200 rounded-lg p-2.5">
-                                        <span className="text-[11px] font-semibold text-sky-800 uppercase block tracking-wider">Suhu / Plug In & Out</span>
-                                        
-                                        {!activityLogData.start_plug_in && !activityLogData.plug_out && !activityLogData.plug_in_by_user && !activityLogData.plug_out_by_user ? (
-                                            <div className="mt-1">
-                                                <div className="text-xs font-bold text-gray-900">
-                                                    {activityLogData.temperature_by_user ? 'Suhu Terakhir' : '-'}
-                                                </div>
-                                                <div className="text-[11px] text-gray-600 mt-1 flex items-center gap-1">
-                                                    <UserIcon className="h-3 w-3 text-sky-600 shrink-0" />
-                                                    <span className="truncate">{activityLogData.temperature_by_user?.name || 'Tidak tercatat'}</span>
-                                                </div>
-                                                {activityLogData.temperature_recorded_at && (
-                                                    <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.temperature_recorded_at}</span>
-                                                )}
-                                            </div>
-                                        ) : (
-                                            <div className="space-y-2 mt-1">
-                                                {/* Plug In Section */}
-                                                <div>
-                                                    <div className="text-xs font-bold text-gray-900">
-                                                        Plug In: {activityLogData.start_plug_in ? formatDate(activityLogData.start_plug_in) : '-'}
-                                                    </div>
-                                                    <div className="text-[11px] text-gray-600 mt-0.5 flex items-center gap-1">
-                                                        <UserIcon className="h-3 w-3 text-sky-600 shrink-0" />
-                                                        <span className="truncate">
-                                                            Petugas: <strong className="font-semibold text-gray-800">{activityLogData.plug_in_by_user?.name || (activityLogData.start_plug_in ? (activityLogData.temperature_by_user?.name || 'Tidak tercatat') : '-')}</strong>
-                                                        </span>
-                                                    </div>
-                                                    {activityLogData.plug_in_recorded_at && (
-                                                        <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.plug_in_recorded_at}</span>
-                                                    )}
-                                                </div>
+                                    {/* Card 3: Plug In */}
+                                    <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-3">
+                                        <span className="text-[11px] font-semibold text-teal-800 uppercase block tracking-wider">Plug In</span>
+                                        <div className="text-xs font-bold text-gray-900 mt-1">
+                                            {activityLogData.start_plug_in ? formatDate(activityLogData.start_plug_in) : '-'}
+                                        </div>
+                                        <div className="text-[11px] text-gray-600 mt-1.5 flex items-center gap-1.5">
+                                            <UserIcon className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                                            <span className="truncate">
+                                                Petugas: <strong className="font-semibold text-gray-800">{activityLogData.plug_in_by_user?.name || (activityLogData.start_plug_in ? (activityLogData.temperature_by_user?.name || 'Tidak tercatat') : '-')}</strong>
+                                            </span>
+                                        </div>
+                                        {activityLogData.plug_in_recorded_at && (
+                                            <span className="text-[10px] text-gray-400 block mt-1">Input: {activityLogData.plug_in_recorded_at}</span>
+                                        )}
+                                    </div>
 
-                                                {/* Plug Out Section */}
-                                                {(activityLogData.plug_out || activityLogData.plug_out_by_user) && (
-                                                    <div className="pt-1.5 border-t border-sky-200/70">
-                                                        <div className="text-xs font-bold text-gray-900">
-                                                            Plug Out: {activityLogData.plug_out ? formatDate(activityLogData.plug_out) : '-'}
-                                                        </div>
-                                                        <div className="text-[11px] text-gray-600 mt-0.5 flex items-center gap-1">
-                                                            <UserIcon className="h-3 w-3 text-rose-600 shrink-0" />
-                                                            <span className="truncate">
-                                                                Petugas: <strong className="font-semibold text-gray-800">{activityLogData.plug_out_by_user?.name || 'Tidak tercatat'}</strong>
-                                                            </span>
-                                                        </div>
-                                                        {activityLogData.plug_out_recorded_at && (
-                                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.plug_out_recorded_at}</span>
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {/* Catat Suhu Terakhir jika petugas pencatat suhu berbeda */}
-                                                {activityLogData.temperature_by_user &&
-                                                    activityLogData.temperature_by_user.name !== activityLogData.plug_in_by_user?.name &&
-                                                    activityLogData.temperature_by_user.name !== activityLogData.plug_out_by_user?.name && (
-                                                    <div className="pt-1.5 border-t border-sky-200/70 text-[11px] text-gray-600">
-                                                        <div className="flex items-center gap-1">
-                                                            <UserIcon className="h-3 w-3 text-gray-500 shrink-0" />
-                                                            <span className="truncate">
-                                                                Catat Suhu: <strong className="font-semibold text-gray-800">{activityLogData.temperature_by_user.name}</strong>
-                                                            </span>
-                                                        </div>
-                                                        {activityLogData.temperature_recorded_at && (
-                                                            <span className="text-[10px] text-gray-400 block mt-0.5">Input: {activityLogData.temperature_recorded_at}</span>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
+                                    {/* Card 4: Plug Out */}
+                                    <div className="bg-rose-50/70 border border-rose-200 rounded-lg p-3">
+                                        <span className="text-[11px] font-semibold text-rose-800 uppercase block tracking-wider">Plug Out</span>
+                                        <div className="text-xs font-bold text-gray-900 mt-1">
+                                            {activityLogData.plug_out ? formatDate(activityLogData.plug_out) : (activityLogData.start_plug_in ? 'Masih Plug In' : '-')}
+                                        </div>
+                                        <div className="text-[11px] text-gray-600 mt-1.5 flex items-center gap-1.5">
+                                            <UserIcon className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                                            <span className="truncate">
+                                                Petugas: <strong className="font-semibold text-gray-800">{activityLogData.plug_out_by_user?.name || (activityLogData.plug_out ? 'Tidak tercatat' : '-')}</strong>
+                                            </span>
+                                        </div>
+                                        {activityLogData.plug_out_recorded_at && (
+                                            <span className="text-[10px] text-gray-400 block mt-1">Input: {activityLogData.plug_out_recorded_at}</span>
                                         )}
                                     </div>
                                 </div>
@@ -2135,7 +2103,7 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                                             </span>
                                                             <span className="font-semibold text-gray-900">{log.user_name}</span>
                                                         </div>
-                                                        <div className="text-gray-500 text-[11px] font-mono">
+                                                        <div className="text-gray-600 text-xs font-normal">
                                                             {log.created_at}
                                                         </div>
                                                     </div>

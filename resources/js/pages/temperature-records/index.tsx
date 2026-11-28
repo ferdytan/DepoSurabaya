@@ -147,6 +147,12 @@ function roundToNearest15Minutes(date: Date = new Date()): Date {
     return new Date(Math.round(d.getTime() / ms) * ms);
 }
 
+function getTodayLocalDate(): string {
+    const d = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export default function TemperatureRecordsIndex({ records, filters, counts }: Props) {
     const pageProps = usePage<any>().props;
     const roleId = pageProps.auth?.user?.role_id;
@@ -162,7 +168,7 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
     // Modal Catat Suhu Cepat
     const [isLogModalOpen, setIsLogModalOpen] = useState(false);
     const [selectedContainer, setSelectedContainer] = useState<TemperatureRecordItem | null>(null);
-    const [logDate, setLogDate] = useState(new Date().toISOString().slice(0, 10));
+    const [logDate, setLogDate] = useState(getTodayLocalDate());
     const [logHour, setLogHour] = useState(new Date().getHours().toString().padStart(2, '0'));
     const [logMinute, setLogMinute] = useState('');
     const [isCustomTime, setIsCustomTime] = useState(false);
@@ -230,7 +236,7 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
 
     const openLogModal = (item: TemperatureRecordItem) => {
         setSelectedContainer(item);
-        setLogDate(new Date().toISOString().slice(0, 10));
+        setLogDate(getTodayLocalDate());
         setLogHour(new Date().getHours().toString().padStart(2, '0'));
         setLogMinute('');
         setIsCustomTime(false);

@@ -162,7 +162,9 @@ export default function CreateOrderWithMultiTemp({ customers, shippers, order_id
 
     useEffect(() => {
         if (useOrderId && !currentOrderId) {
-            const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            const now = new Date();
+            const pad = (n: number) => n.toString().padStart(2, '0');
+            const today = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
             setCurrentOrderId(`ORD-${today}-XXXX`);
         }
     }, [useOrderId, currentOrderId]);
@@ -351,9 +353,11 @@ export default function CreateOrderWithMultiTemp({ customers, shippers, order_id
             setTempRecords(records);
         } else {
             // default one empty record
+            const now = new Date();
+            const pad = (n: number) => n.toString().padStart(2, '0');
             setTempRecords([
                 {
-                    date: new Date().toISOString().slice(0, 10),
+                    date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
                     temps: {},
                 },
             ]);

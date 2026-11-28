@@ -207,6 +207,15 @@ function splitDateTime(dateStr?: string | null) {
 
 function formatDate(dateStr?: string | null) {
     if (!dateStr) return '-';
+    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+    if (match) {
+        const monthShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const day = match[3];
+        const month = monthShort[parseInt(match[2], 10) - 1] || match[2];
+        const year = match[1];
+        const time = match[4] && match[5] ? `, ${match[4]}:${match[5]}` : '';
+        return `${day} ${month} ${year}${time}`;
+    }
     const cleanStr = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
     const date = new Date(cleanStr);
     if (isNaN(date.getTime())) return '-';
@@ -388,7 +397,10 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
             }));
             setTempRecords(records);
         } else {
-            setTempRecords([{ date: new Date().toISOString().slice(0, 10), temps: {} }]);
+            const now = new Date();
+            const pad = (n: number) => n.toString().padStart(2, '0');
+            const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+            setTempRecords([{ date: todayStr, temps: {} }]);
         }
         setIsTempDialogOpen(true);
     };

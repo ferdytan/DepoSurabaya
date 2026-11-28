@@ -1787,8 +1787,8 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
         'plug_in_recorded_at' => $plugInRecordedAt,
         'plug_out_by_user' => $plugOutByUser,
         'plug_out_recorded_at' => $plugOutRecordedAt,
-        'start_plug_in' => $orderItem->start_plug_in,
-        'plug_out' => $orderItem->plug_out,
+        'start_plug_in' => $orderItem->start_plug_in ? (is_string($orderItem->start_plug_in) ? $orderItem->start_plug_in : $orderItem->start_plug_in->format('Y-m-d H:i:s')) : null,
+        'plug_out' => $orderItem->plug_out ? (is_string($orderItem->plug_out) ? $orderItem->plug_out : $orderItem->plug_out->format('Y-m-d H:i:s')) : null,
         'logs' => $logs->map(function ($log) use ($formatGmt7) {
             return [
                 'id' => $log->id,

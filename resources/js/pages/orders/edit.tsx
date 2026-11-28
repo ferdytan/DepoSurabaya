@@ -469,9 +469,11 @@ export default function EditOrder({ order, customers, shippers, return_url: init
             const records: TemperatureRecord[] = Object.entries(prev).map(([date, temps]) => ({ date, temps }));
             setTempRecords(records);
         } else {
+            const now = new Date();
+            const pad = (n: number) => n.toString().padStart(2, '0');
             setTempRecords([
                 {
-                    date: new Date().toISOString().slice(0, 10),
+                    date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
                     temps: {},
                 },
             ]);

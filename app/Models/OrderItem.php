@@ -101,8 +101,6 @@ class OrderItem extends Model
         'entry_recorded_at' => 'datetime:Y-m-d H:i:s',
         'exit_recorded_at' => 'datetime:Y-m-d H:i:s',
         'temperature_recorded_at' => 'datetime:Y-m-d H:i:s',
-        'start_plug_in' => 'datetime:Y-m-d H:i:s',
-        'plug_out' => 'datetime:Y-m-d H:i:s',
         'plug_duration_minutes' => 'integer',
         'total_shifts' => 'integer',
         'storage_days' => 'integer',
@@ -110,6 +108,54 @@ class OrderItem extends Model
         'shift_details' => 'array',
         'last_calculated_at' => 'datetime:Y-m-d H:i:s',
     ];
+
+    /**
+     * Accessor & Mutator untuk start_plug_in dan plug_out agar selalu dalam string lokal GMT+7 (Asia/Jakarta)
+     * tanpa diserialisasi ke ISO UTC (akhiran 'Z') yang menyebabkan pergeseran waktu di frontend browser.
+     */
+    public function getStartPlugInAttribute($value)
+    {
+        if (!$value) {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d H:i:s');
+        }
+        return str_replace('T', ' ', substr((string) $value, 0, 19));
+    }
+
+    public function setStartPlugInAttribute($value)
+    {
+        if ($value instanceof \DateTimeInterface) {
+            $this->attributes['start_plug_in'] = $value->format('Y-m-d H:i:s');
+        } elseif ($value) {
+            $this->attributes['start_plug_in'] = str_replace('T', ' ', substr((string) $value, 0, 19));
+        } else {
+            $this->attributes['start_plug_in'] = null;
+        }
+    }
+
+    public function getPlugOutAttribute($value)
+    {
+        if (!$value) {
+            return null;
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d H:i:s');
+        }
+        return str_replace('T', ' ', substr((string) $value, 0, 19));
+    }
+
+    public function setPlugOutAttribute($value)
+    {
+        if ($value instanceof \DateTimeInterface) {
+            $this->attributes['plug_out'] = $value->format('Y-m-d H:i:s');
+        } elseif ($value) {
+            $this->attributes['plug_out'] = str_replace('T', ' ', substr((string) $value, 0, 19));
+        } else {
+            $this->attributes['plug_out'] = null;
+        }
+    }
 
     /**
      * Hitung hari storage yang dikenakan biaya berdasarkan free hours.

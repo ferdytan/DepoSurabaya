@@ -1,3 +1,4 @@
+import { DateTimePicker } from '@/components/date-time-picker';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import InvoicesLayout from '@/layouts/invoices/layout';
@@ -55,6 +56,7 @@ interface InvoicePreviewProps {
     order: Order;
     period_start: string;
     period_end: string;
+    invoice_date?: string;
     status: string;
     subtotal: number;
     discount?: number;
@@ -246,8 +248,14 @@ export default function InvoicePreview({
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }, [order?.order_items]);
 
-    const effectiveUnperiodedDate = latestExitDate || period_end || new Date().toISOString().split('T')[0];
-    const displayInvoiceDate = show_period ? period_end : effectiveUnperiodedDate;
+    const effectiveUnperiodedDate = latestExitDate || period_end || (() => {
+        const now = new Date();
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    })();
+    const rawDefaultInvoiceDate = preview.invoice_date || (show_period ? period_end : effectiveUnperiodedDate);
+    const defaultInvoiceDate = rawDefaultInvoiceDate.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || rawDefaultInvoiceDate;
+    const [invoiceDate, setInvoiceDate] = useState<string>(defaultInvoiceDate);
 
     const formData = {
         reuse_id: preview.reuse_id || null,
@@ -256,6 +264,7 @@ export default function InvoicePreview({
         order_id: order.id,
         period_start: show_period ? period_start : effectiveUnperiodedDate,
         period_end: show_period ? period_end : effectiveUnperiodedDate,
+        invoice_date: invoiceDate,
         subtotal: totals.subtotal,
         discount: safeDiscount,
         ppn: totals.ppn,
@@ -720,8 +729,22 @@ export default function InvoicePreview({
 
                                 {/* Kanan: Tanggal Surabaya & Tanda Tangan (Rata Kanan Rapi & Pas di Tepi) */}
                                 <div className="space-y-1 text-right">
-                                    <div className="font-medium whitespace-nowrap">
-                                        Surabaya, {formatSurabayaDate(displayInvoiceDate)}
+                                    <div className="flex items-center justify-end gap-1.5 font-medium whitespace-nowrap">
+                                        <span>Surabaya,</span>
+                                        <span className="screen-only inline-block">
+                                            <DateTimePicker
+                                                id="invoice_date"
+                                                value={invoiceDate}
+                                                onChange={(val) => setInvoiceDate(val || defaultInvoiceDate)}
+                                                withTime={false}
+                                                align="right"
+                                                placeholder="Pilih tanggal..."
+                                                className="w-40"
+                                            />
+                                        </span>
+                                        <span className="print-only hidden">
+                                            {formatSurabayaDate(invoiceDate)}
+                                        </span>
                                     </div>
                                     <div className="h-20" />
                                     <div className="font-semibold whitespace-nowrap">

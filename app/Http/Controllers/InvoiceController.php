@@ -395,6 +395,7 @@ class InvoiceController extends Controller
             'customer_id'   => ['required','integer','exists:customers,id'],
             'period_start'  => ['required','date'],
             'period_end'    => ['required','date','after_or_equal:period_start'],
+            'invoice_date'  => ['nullable','date'],
             'order_item_ids'=> ['required','array','min:1'],
             'order_item_ids.*' => ['integer'],
             'order_item_quantities' => ['nullable','array'],
@@ -555,6 +556,7 @@ class InvoiceController extends Controller
 
             $reuseId = $data['reuse_id'] ?? null;
             $isReuse = false;
+            $invoiceDate = $data['invoice_date'] ?? $data['period_end'];
 
             if ($reuseId) {
                 $user = auth()->user();
@@ -575,6 +577,7 @@ class InvoiceController extends Controller
                     'customer_id'    => (int) $data['customer_id'],
                     'period_start'   => $data['period_start'],
                     'period_end'     => $data['period_end'],
+                    'invoice_date'   => $invoiceDate,
                     'subtotal'       => $subtotal,
                     'discount'       => $discount,
                     'ppn'            => $ppn,
@@ -601,6 +604,7 @@ class InvoiceController extends Controller
                     'customer_id'    => (int) $data['customer_id'],
                     'period_start'   => $data['period_start'],
                     'period_end'     => $data['period_end'],
+                    'invoice_date'   => $invoiceDate,
                     'subtotal'       => $subtotal,
                     'discount'       => $discount,
                     'ppn'            => $ppn,
@@ -746,7 +750,9 @@ class InvoiceController extends Controller
             'invoice_number' => $invoice->invoice_number,
             'period_start'   => (!$invoice->show_period && $latestExitDate) ? $effectiveDate : $invoice->period_start,
             'period_end'     => (!$invoice->show_period && $latestExitDate) ? $effectiveDate : $invoice->period_end,
-            'invoice_date'   => (bool) ($invoice->show_period ?? true) ? $invoice->period_end : $effectiveDate,
+            'invoice_date'   => $invoice->invoice_date
+                ? Carbon::parse($invoice->invoice_date)->format('Y-m-d')
+                : ((bool) ($invoice->show_period ?? true) ? $invoice->period_end : $effectiveDate),
             'created_at'     => $invoice->created_at ? $invoice->created_at->toISOString() : null,
             'subtotal'       => (int) $invoice->subtotal,
             'discount'       => (int) ($invoice->discount ?? 0),
@@ -1339,6 +1345,7 @@ class InvoiceController extends Controller
             'order_item_prices.*.price_value' => ['required','numeric','min:0'],
             'period_start'   => ['required','date'],
             'period_end'     => ['required','date','after_or_equal:period_start'],
+            'invoice_date'   => ['nullable','date'],
             'applyMaterai'   => ['boolean'],
             'materai'        => ['nullable','integer','min:0'],
             'discount'       => ['nullable','integer','min:0'],
@@ -1493,6 +1500,7 @@ class InvoiceController extends Controller
             ],
             'period_start'   => $validated['period_start'],
             'period_end'     => $validated['period_end'],
+            'invoice_date'   => $validated['invoice_date'] ?? $validated['period_end'],
             'status'         => 'DRAFT',
             'subtotal'       => $subtotal,
             'discount'       => $discount,

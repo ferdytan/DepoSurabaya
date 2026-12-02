@@ -17,6 +17,7 @@ class Invoice extends Model
         'customer_id',
         'period_start',
         'period_end',
+        'invoice_date',
         'subtotal',
         'discount',
         'ppn',

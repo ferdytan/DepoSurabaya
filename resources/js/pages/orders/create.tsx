@@ -829,15 +829,7 @@ export default function CreateOrderWithMultiTemp({ customers, shippers, order_id
                                     const ap = customerProducts.find((p) => p.id.toString() === addId.toString());
                                     return isPlugOrSuhuService(ap);
                                 });
-                                const anyOrderHasTempAddon = data.order_items.some((oi) => {
-                                    const p = getSelectedProduct(oi.product_id);
-                                    if (isPlugOrSuhuService(p)) return true;
-                                    return (oi.additional_product_ids || []).some((addId) => {
-                                        const ap = customerProducts.find((cp) => cp.id.toString() === addId.toString());
-                                        return isPlugOrSuhuService(ap);
-                                    });
-                                });
-                                const requiresTemp = isPlugOrSuhuService(product) || itemHasAddonTemp || anyOrderHasTempAddon;
+                                const requiresTemp = isPlugOrSuhuService(product) || itemHasAddonTemp;
                                 const itemErrorEntries = Object.entries(errors).filter(([k]) =>
                                     k.startsWith(`order_items.${idx}.`),
                                 );

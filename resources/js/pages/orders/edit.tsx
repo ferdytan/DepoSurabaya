@@ -875,19 +875,11 @@ export default function EditOrder({ order, customers, shippers, return_url: init
                                     const ap = customerProducts.find((p) => p.id.toString() === addId.toString());
                                     return isPlugOrSuhuService(ap);
                                 });
-                                const anyOrderHasTempAddon = data.order_items.some((oi) => {
-                                    const p = getSelectedProduct(oi.product_id);
-                                    if (isPlugOrSuhuService(p)) return true;
-                                    return (oi.additional_product_ids || []).some((addId) => {
-                                        const ap = customerProducts.find((cp) => cp.id.toString() === addId.toString());
-                                        return isPlugOrSuhuService(ap);
-                                    });
-                                });
                                 const hasExistingTemp = Boolean(
                                     (item.temperature && Object.keys(item.temperature).length > 0) ||
                                     order.items.some((oi) => oi.id === item.id && (oi.rekam_suhu?.length > 0 || (oi as any).start_plug_in || (oi as any).plug_out))
                                 );
-                                const requiresTemp = isPlugOrSuhuService(product) || itemHasAddonTemp || anyOrderHasTempAddon || hasExistingTemp;
+                                const requiresTemp = isPlugOrSuhuService(product) || itemHasAddonTemp || hasExistingTemp;
                                 const itemErrorEntries = Object.entries(errors).filter(([k]) =>
                                     k.startsWith(`order_items.${idx}.`),
                                 );

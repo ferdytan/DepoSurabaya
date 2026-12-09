@@ -954,6 +954,101 @@ const QUICK_TEMP_PRESETS = [
     '-22.0', '-20.0', '-18.0', '-15.0', '-5.0', '0.0', '+2.0', '+4.0', '+8.0'
 ];
 
+function PlugActionModal({
+    target,
+    onClose,
+}: {
+    target: { id: number; container_number: string; type: 'in' | 'out' } | null;
+    onClose: () => void;
+}) {
+    const [temp, setTemp] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
+    if (!target) return null;
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (temp.trim() === '') return;
+        setSubmitting(true);
+        router.post(
+            `/orders/item/${target.id}/plug-${target.type}`,
+            { temperature: temp },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSubmitting(false);
+                    setTemp('');
+                    onClose();
+                },
+                onError: () => setSubmitting(false),
+            }
+        );
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <form
+                onSubmit={handleSubmit}
+                className="w-full max-w-sm rounded-xl bg-white p-4 sm:p-5 shadow-xl space-y-4 border border-gray-200"
+            >
+                <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900">
+                        {target.type === 'in' ? 'Catat Plug In' : 'Catat Plug Out'} — {target.container_number}
+                    </h3>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setTemp('');
+                            onClose();
+                        }}
+                        className="text-gray-400 hover:text-gray-600 text-xs font-bold px-1.5 py-0.5"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <div className="space-y-1.5">
+                    <label htmlFor="dashboard_plug_temp" className="block text-xs font-semibold text-gray-700">
+                        Suhu Saat {target.type === 'in' ? 'Plug In' : 'Plug Out'} (&deg;C) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                        id="dashboard_plug_temp"
+                        type="number"
+                        step="0.1"
+                        required
+                        autoFocus
+                        value={temp}
+                        onChange={(e) => setTemp(e.target.value)}
+                        placeholder="Contoh: -18 atau 2.0"
+                        className="w-full h-9 rounded-lg border border-gray-300 px-3 text-xs font-medium focus:border-gray-900 focus:outline-none"
+                    />
+                    <p className="text-[11px] text-gray-500">Wajib diisi sebelum melanjutkan.</p>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setTemp('');
+                            onClose();
+                        }}
+                        className="h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={submitting || temp.trim() === ''}
+                        className={`h-9 px-4 rounded-lg text-xs font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed ${
+                            target.type === 'in' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
+                        }`}
+                    >
+                        {submitting ? 'Menyimpan...' : target.type === 'in' ? 'Simpan & Plug In' : 'Simpan & Plug Out'}
+                    </button>
+                </div>
+            </form>
+        </div>
+    );
+}
+
 function CheckerMobileApp({
     userName,
     kpi,
@@ -1155,6 +1250,7 @@ function CheckerMobileApp({
     const [tempSign, setTempSign] = useState<'+' | '-'>('-');
     const [tempVal, setTempVal] = useState('18.0');
     const [tempSubmitting, setTempSubmitting] = useState(false);
+    const [plugActionTarget, setPlugActionTarget] = useState<{ id: number; container_number: string; type: 'in' | 'out' } | null>(null);
 
     const openTempModal = (item: ContainerItem, defaultMode: 'plug_in' | 'rutin' | 'plug_out' = 'rutin') => {
         setTempTarget(item);
@@ -1703,9 +1799,7 @@ function CheckerMobileApp({
                                                     {!item.start_plug_in ? (
                                                         <button
                                                             type="button"
-                                                            onClick={() => {
-                                                                router.post(`/orders/item/${item.id}/plug-in`, {}, { preserveScroll: true });
-                                                            }}
+                                                            onClick={() => setPlugActionTarget({ id: item.id, container_number: item.container_number, type: 'in' })}
                                                             className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg bg-gray-900 hover:bg-black text-white font-bold text-xs shadow-xs transition active:scale-98"
                                                         >
                                                             <Zap className="h-3.5 w-3.5" />
@@ -1714,9 +1808,7 @@ function CheckerMobileApp({
                                                     ) : !item.plug_out ? (
                                                         <button
                                                             type="button"
-                                                            onClick={() => {
-                                                                router.post(`/orders/item/${item.id}/plug-out`, {}, { preserveScroll: true });
-                                                            }}
+                                                            onClick={() => setPlugActionTarget({ id: item.id, container_number: item.container_number, type: 'out' })}
                                                             className="flex-1 flex items-center justify-center gap-1.5 h-8 rounded-lg bg-gray-900 hover:bg-black text-white font-bold text-xs shadow-xs transition active:scale-98"
                                                         >
                                                             <Power className="h-3.5 w-3.5" />
@@ -2573,6 +2665,7 @@ function CheckerMobileApp({
                     </div>
                 </div>
             )}
+            <PlugActionModal target={plugActionTarget} onClose={() => setPlugActionTarget(null)} />
         </AppLayout>
     );
 }
@@ -2593,6 +2686,7 @@ function CheckerSimpleDashboard({
 }) {
     const [searchMasuk, setSearchMasuk] = useState('');
     const [searchKeluar, setSearchKeluar] = useState('');
+    const [plugActionTarget, setPlugActionTarget] = useState<{ id: number; container_number: string; type: 'in' | 'out' } | null>(null);
 
     const filteredBelumMasuk = useMemo(() => {
         const q = searchMasuk.trim().toLowerCase();
@@ -2801,7 +2895,7 @@ function CheckerSimpleDashboard({
                                                             {!row.start_plug_in ? (
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => router.post(`/orders/item/${row.id}/plug-in`, {}, { preserveScroll: true })}
+                                                                    onClick={() => setPlugActionTarget({ id: row.id, container_number: row.container_number, type: 'in' })}
                                                                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-900 hover:bg-black text-white"
                                                                     title="Catat Start Plug In Sekarang"
                                                                 >
@@ -2815,7 +2909,7 @@ function CheckerSimpleDashboard({
                                                                     </span>
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => router.post(`/orders/item/${row.id}/plug-out`, {}, { preserveScroll: true })}
+                                                                        onClick={() => setPlugActionTarget({ id: row.id, container_number: row.container_number, type: 'out' })}
                                                                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-gray-900 hover:bg-black text-white"
                                                                         title="Catat Plug Out Sekarang"
                                                                     >
@@ -2860,6 +2954,7 @@ function CheckerSimpleDashboard({
                     </div>
                 </div>
             </div>
+            <PlugActionModal target={plugActionTarget} onClose={() => setPlugActionTarget(null)} />
         </AppLayout>
     );
 }

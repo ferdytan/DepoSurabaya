@@ -338,6 +338,8 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
     const [plugStartTime, setPlugStartTime] = useState<string>('');
     const [plugOutTime, setPlugOutTime] = useState<string>('');
     const [tempSetPoint, setTempSetPoint] = useState<string>('');
+    const [plugInTemp, setPlugInTemp] = useState<string>('');
+    const [plugOutTemp, setPlugOutTemp] = useState<string>('');
     const [isSubmittingPlug, setIsSubmittingPlug] = useState(false);
 
     // Modal Riwayat Log Petugas (Khusus Super Admin)
@@ -390,6 +392,8 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
         setPlugStartTime(order.start_plug_in ? toLocalISO(order.start_plug_in) : '');
         setPlugOutTime(order.plug_out ? toLocalISO(order.plug_out) : '');
         setTempSetPoint(order.set_point !== null && order.set_point !== undefined ? String(order.set_point) : '');
+        setPlugInTemp('');
+        setPlugOutTemp('');
         if (order.temperature && Object.keys(order.temperature).length > 0) {
             const records: TemperatureRecord[] = Object.entries(order.temperature).map(([date, temps]) => ({
                 date,
@@ -405,11 +409,13 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
         setIsTempDialogOpen(true);
     };
 
-    const handleQuickPlugIn = () => {
-        if (!tempOrder) return;
+    const handleQuickPlugIn = (useManualTime = false) => {
+        if (!tempOrder || plugInTemp.trim() === '') return;
         setIsSubmittingPlug(true);
         router.post(`/orders/item/${tempOrder.id}/plug-in`, {
+            ...(useManualTime && plugStartTime ? { time: plugStartTime.replace('T', ' ') } : {}),
             set_point: tempSetPoint !== '' ? tempSetPoint : null,
+            temperature: plugInTemp,
         }, {
             preserveScroll: true,
             onSuccess: () => {
@@ -422,9 +428,11 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
     };
 
     const handleQuickPlugOut = () => {
-        if (!tempOrder) return;
+        if (!tempOrder || plugOutTemp.trim() === '') return;
         setIsSubmittingPlug(true);
-        router.post(`/orders/item/${tempOrder.id}/plug-out`, {}, {
+        router.post(`/orders/item/${tempOrder.id}/plug-out`, {
+            temperature: plugOutTemp,
+        }, {
             preserveScroll: true,
             onSuccess: () => {
                 setIsSubmittingPlug(false);
@@ -1712,104 +1720,71 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                             )}
                         </div>
                     </DialogHeader>
-                    <div className="flex-1 space-y-5 overflow-y-auto pr-1 sm:pr-2">
-                        {/* Section Plug In / Out */}
-                        <div className="rounded-xl border border-gray-200 bg-slate-50/70 p-3 sm:p-4 space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
-                                <div className="flex items-center gap-2">
-                                    <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-amber-500 fill-amber-500 shrink-0" />
-                                    <div>
-                                        <h4 className="text-xs sm:text-sm font-bold text-gray-900">Status Plug In / Out</h4>
-                                        <p className="text-[11px] sm:text-xs text-gray-500">Pencatatan daya listrik kontainer reefer & penagihan shift</p>
+                    <div className="flex-1 min-h-0 space-y-4 overflow-y-auto pr-1 sm:pr-2">
+                        {!tempOrder?.start_plug_in ? (
+                            /* Mode Belum Plug In: Fokus Plug In + Target Acuan + Suhu Saat Plug In */
+                            <div className="rounded-xl border border-gray-200 bg-slate-50/70 p-3 sm:p-4 space-y-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
+                                    <div className="flex items-center gap-2">
+                                        <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-amber-500 fill-amber-500 shrink-0" />
+                                        <div>
+                                            <h4 className="text-xs sm:text-sm font-bold text-gray-900">Mulai Plug In Kontainer</h4>
+                                            <p className="text-[11px] sm:text-xs text-gray-500">Catat waktu plug in, target set point, dan suhu awal kontainer</p>
+                                        </div>
+                                    </div>
+                                    <Badge variant="outline" className="bg-gray-100 text-gray-700 border-gray-300 text-xs px-2.5 py-0.5">
+                                        Belum Plug In
+                                    </Badge>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="plug_set_point_input_v2" className="text-xs font-semibold text-gray-700">
+                                            Target Acuan / Set Point Suhu (&deg;C)
+                                        </Label>
+                                        <Input
+                                            id="plug_set_point_input_v2"
+                                            type="number"
+                                            step="0.1"
+                                            value={tempSetPoint}
+                                            onChange={(e) => setTempSetPoint(e.target.value)}
+                                            placeholder="Contoh: -18 atau 4.5"
+                                            className="w-full bg-white text-xs h-9 font-medium"
+                                        />
+                                        <p className="text-[11px] text-gray-500">
+                                            Target suhu yang diminta (bisa bernilai minus, contoh: -18).
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="plug_in_temp_input_v2" className="text-xs font-semibold text-gray-700">
+                                            Suhu Saat Plug In (&deg;C) <span className="text-rose-500">*</span>
+                                        </Label>
+                                        <Input
+                                            id="plug_in_temp_input_v2"
+                                            type="number"
+                                            step="0.1"
+                                            value={plugInTemp}
+                                            onChange={(e) => setPlugInTemp(e.target.value)}
+                                            placeholder="Wajib diisi, contoh: -18 atau 2.0"
+                                            className="w-full bg-white text-xs h-9 font-medium"
+                                            autoFocus
+                                        />
+                                        <p className="text-[11px] text-gray-500">
+                                            Wajib diisi agar tombol Plug In aktif.
+                                        </p>
                                     </div>
                                 </div>
-                                <div>
-                                    {!tempOrder?.start_plug_in ? (
-                                        <Badge variant="outline" className="bg-gray-100 text-gray-700 border-gray-300 text-xs px-2.5 py-0.5">
-                                            Belum Plug In
-                                        </Badge>
-                                    ) : !tempOrder?.plug_out ? (
-                                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-xs px-2.5 py-0.5 flex items-center gap-1.5 font-bold">
-                                            <span className="relative flex h-2 w-2">
-                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-                                            </span>
-                                            Sedang Plug In (Aktif)
-                                        </Badge>
-                                    ) : (
-                                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 text-xs px-2.5 py-0.5 font-bold">
-                                            Selesai ({tempOrder.total_shifts ?? 0} Shift)
-                                        </Badge>
-                                    )}
-                                </div>
-                            </div>
 
-                            {isSuperAdmin && tempOrder?.temperature_by_user && (
-                                <div className="text-[11px] text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
-                                    <UserIcon className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                                    <span>Terakhir diproses oleh: <strong className="text-gray-900 font-semibold">{tempOrder.temperature_by_user.name}</strong></span>
-                                    {tempOrder.temperature_recorded_at && <span className="text-gray-400">({formatDate(tempOrder.temperature_recorded_at)})</span>}
-                                </div>
-                            )}
-
-                            {/* Quick Action Buttons */}
-                            <div className="flex flex-wrap items-center gap-2">
-                                {!tempOrder?.start_plug_in ? (
-                                    <Button
-                                        type="button"
-                                        onClick={handleQuickPlugIn}
-                                        disabled={isSubmittingPlug}
-                                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5 font-semibold"
-                                    >
-                                        <Zap className="h-4 w-4" />
-                                        Catat Plug In Sekarang (Real-Time)
-                                    </Button>
-                                ) : !tempOrder?.plug_out ? (
-                                    <Button
-                                        type="button"
-                                        onClick={handleQuickPlugOut}
-                                        disabled={isSubmittingPlug}
-                                        className="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs h-9 gap-1.5 font-semibold"
-                                    >
-                                        <Power className="h-4 w-4" />
-                                        Catat Plug Out Sekarang (Real-Time)
-                                    </Button>
-                                ) : (
-                                    <div className="w-full sm:w-auto text-xs text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-1.5">
-                                        Total durasi: <strong className="text-gray-900">{Math.floor((tempOrder.plug_duration_minutes ?? 0) / 60)} Jam {(tempOrder.plug_duration_minutes ?? 0) % 60} Menit</strong> ({tempOrder.total_shifts} Shift)
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Set Point & Datetime adjustment */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-gray-200">
-                                <div className="space-y-1.5 sm:col-span-2">
-                                    <Label htmlFor="plug_set_point_input_v2" className="text-xs font-semibold text-gray-700">
-                                        Set Point Suhu (&deg;C)
-                                    </Label>
-                                    <Input
-                                        id="plug_set_point_input_v2"
-                                        type="number"
-                                        step="0.1"
-                                        value={tempSetPoint}
-                                        onChange={(e) => setTempSetPoint(e.target.value)}
-                                        placeholder="Contoh: -18 atau 4.5"
-                                        className="w-full bg-white text-xs h-9 font-medium"
-                                    />
-                                    <p className="text-[11px] text-gray-500">
-                                        Target acuan suhu kontainer yang diminta (bisa bernilai minus, contoh: -18).
-                                    </p>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between">
+                                <div className="space-y-1.5 pt-2 border-t border-gray-200">
+                                    <div className="flex items-center justify-between gap-2">
                                         <Label htmlFor="plug_start_input_v2" className="text-xs font-semibold text-gray-700">
-                                            Waktu Start Plug In
+                                            Waktu Start Plug In (Opsional jika tidak Real-Time)
                                         </Label>
                                         <button
                                             type="button"
                                             onClick={() => setPlugStartTime(getNowLocalISO())}
-                                            className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800"
+                                            className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800 shrink-0"
                                         >
                                             Set Sekarang
                                         </button>
@@ -1824,37 +1799,138 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                         className="w-full bg-white"
                                     />
                                 </div>
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                        <Label htmlFor="plug_out_input_v2" className="text-xs font-semibold text-gray-700">
-                                            Waktu Plug Out
-                                        </Label>
-                                        <button
+
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-gray-200">
+                                    <Button
+                                        type="button"
+                                        onClick={() => handleQuickPlugIn(false)}
+                                        disabled={isSubmittingPlug || plugInTemp.trim() === ''}
+                                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        <Zap className="h-4 w-4" />
+                                        Catat Plug In Sekarang (Real-Time)
+                                    </Button>
+                                    {plugStartTime && (
+                                        <Button
                                             type="button"
-                                            onClick={() => setPlugOutTime(getNowLocalISO())}
-                                            className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800"
+                                            onClick={() => handleQuickPlugIn(true)}
+                                            disabled={isSubmittingPlug || plugInTemp.trim() === ''}
+                                            className="w-full sm:w-auto bg-gray-900 hover:bg-black text-white text-xs h-9 gap-1.5 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
-                                            Set Sekarang
-                                        </button>
-                                    </div>
-                                    <DateTimePicker
-                                        id="plug_out_input_v2"
-                                        value={plugOutTime}
-                                        onChange={(val) => setPlugOutTime(val)}
-                                        withTime={true}
-                                        inModal={true}
-                                        placeholder="Pilih tanggal & jam plug out..."
-                                        className="w-full bg-white"
-                                    />
-                                    <p className="text-[11px] text-gray-500 italic">
-                                        Kosongkan jika kontainer masih menyala / belum dicabut.
-                                    </p>
+                                            <Zap className="h-4 w-4" />
+                                            Simpan Plug In (Sesuai Waktu)
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
+                        ) : (
+                            /* Mode Sudah Plug In: Fokus Rekam Suhu Per Jam (Scrollable) + Pengaturan Plug */
+                            <>
+                                <div className="rounded-xl border border-gray-200 bg-slate-50/70 p-3 sm:p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-2.5">
+                                        <div className="flex items-center gap-2">
+                                            <Zap className="h-4 w-4 sm:h-5 sm:w-5 text-amber-500 fill-amber-500 shrink-0" />
+                                            <div>
+                                                <h4 className="text-xs sm:text-sm font-bold text-gray-900">Status Plug In / Out</h4>
+                                                <p className="text-[11px] sm:text-xs text-gray-500">Pencatatan daya listrik kontainer reefer &amp; penagihan shift</p>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            {!tempOrder?.plug_out ? (
+                                                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-xs px-2.5 py-0.5 flex items-center gap-1.5 font-bold">
+                                                    <span className="relative flex h-2 w-2">
+                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+                                                    </span>
+                                                    Sedang Plug In (Aktif)
+                                                </Badge>
+                                            ) : (
+                                                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 text-xs px-2.5 py-0.5 font-bold">
+                                                    Selesai ({tempOrder.total_shifts ?? 0} Shift)
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </div>
 
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2">
-                                <div>
-                                    {tempOrder?.start_plug_in && (
+                                    {isSuperAdmin && tempOrder?.temperature_by_user && (
+                                        <div className="text-[11px] text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
+                                            <UserIcon className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                                            <span>Terakhir diproses oleh: <strong className="text-gray-900 font-semibold">{tempOrder.temperature_by_user.name}</strong></span>
+                                            {tempOrder.temperature_recorded_at && <span className="text-gray-400">({formatDate(tempOrder.temperature_recorded_at)})</span>}
+                                        </div>
+                                    )}
+
+                                    {tempOrder?.plug_out && (
+                                        <div className="text-xs text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-2">
+                                            Total durasi: <strong className="text-gray-900">{Math.floor((tempOrder.plug_duration_minutes ?? 0) / 60)} Jam {(tempOrder.plug_duration_minutes ?? 0) % 60} Menit</strong> ({tempOrder.total_shifts} Shift)
+                                        </div>
+                                    )}
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                        <div className="space-y-1.5 sm:col-span-2">
+                                            <Label htmlFor="plug_set_point_input_v2" className="text-xs font-semibold text-gray-700">
+                                                Set Point Suhu (&deg;C)
+                                            </Label>
+                                            <Input
+                                                id="plug_set_point_input_v2"
+                                                type="number"
+                                                step="0.1"
+                                                value={tempSetPoint}
+                                                onChange={(e) => setTempSetPoint(e.target.value)}
+                                                placeholder="Contoh: -18 atau 4.5"
+                                                className="w-full bg-white text-xs h-9 font-medium"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <Label htmlFor="plug_start_input_v2" className="text-xs font-semibold text-gray-700">
+                                                    Waktu Start Plug In
+                                                </Label>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPlugStartTime(getNowLocalISO())}
+                                                    className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800"
+                                                >
+                                                    Set Sekarang
+                                                </button>
+                                            </div>
+                                            <DateTimePicker
+                                                id="plug_start_input_v2"
+                                                value={plugStartTime}
+                                                onChange={(val) => setPlugStartTime(val)}
+                                                withTime={true}
+                                                inModal={true}
+                                                placeholder="Pilih tanggal & jam plug in..."
+                                                className="w-full bg-white"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <Label htmlFor="plug_out_input_v2" className="text-xs font-semibold text-gray-700">
+                                                    Waktu Plug Out
+                                                </Label>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setPlugOutTime(getNowLocalISO())}
+                                                    className="text-[11px] text-blue-600 underline font-medium hover:text-blue-800"
+                                                >
+                                                    Set Sekarang
+                                                </button>
+                                            </div>
+                                            <DateTimePicker
+                                                id="plug_out_input_v2"
+                                                value={plugOutTime}
+                                                onChange={(val) => setPlugOutTime(val)}
+                                                withTime={true}
+                                                inModal={true}
+                                                placeholder="Pilih tanggal & jam plug out..."
+                                                className="w-full bg-white"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
                                         <Button
                                             type="button"
                                             variant="outline"
@@ -1864,123 +1940,158 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
                                         >
                                             Reset Status Plug
                                         </Button>
-                                    )}
+                                        <Button
+                                            type="button"
+                                            onClick={handleSavePlugTimes}
+                                            disabled={isSubmittingPlug}
+                                            className="w-full sm:w-auto h-8 text-xs bg-gray-900 hover:bg-black text-white font-medium"
+                                        >
+                                            {isSubmittingPlug ? 'Menyimpan...' : 'Simpan Waktu Plug'}
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {/* Section Rekam Suhu Per Jam (Scrollable) */}
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+                                        <div className="flex items-center gap-2">
+                                            <Thermometer className="h-4 w-4 sm:h-5 sm:w-5 text-orange-500 shrink-0" />
+                                            <h4 className="text-xs sm:text-sm font-bold text-gray-900">Rekam Suhu Per Jam</h4>
+                                        </div>
+                                        <Button type="button" size="sm" variant="outline" onClick={addDateRecord} className="flex items-center gap-1.5 h-7 sm:h-8 text-xs">
+                                            <PlusCircle className="h-3.5 w-3.5" /> Tambah Tanggal
+                                        </Button>
+                                    </div>
+
+                                    {tempRecords.map((rec, rIdx) => (
+                                        <div key={rIdx} className="space-y-2 rounded-lg border p-3 sm:p-4 bg-white shadow-2xs">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <Label htmlFor={`date_v2_${rIdx}`} className="text-xs font-semibold text-gray-700 shrink-0">Tanggal:</Label>
+                                                <DateTimePicker
+                                                    id={`date_v2_${rIdx}`}
+                                                    value={rec.date}
+                                                    onChange={(val) => updateDate(rIdx, val)}
+                                                    withTime={false}
+                                                    inModal={true}
+                                                    placeholder="Pilih tanggal..."
+                                                    className="w-44 max-w-full"
+                                                />
+                                                {tempRecords.length > 1 && (
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="destructive"
+                                                        className="ml-auto h-8 w-8"
+                                                        onClick={() => removeDateRecord(rIdx)}
+                                                    >
+                                                        <X className="h-4 w-4" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
+                                                {[...Array(24)].map((_, h) => (
+                                                    <div key={h} className="flex items-center gap-1.5 bg-gray-50/70 p-1.5 rounded-lg border border-gray-100 hover:border-gray-200 transition-colors">
+                                                        <Label htmlFor={`temp_v2_${rIdx}_${h}`} className="text-xs font-semibold text-gray-700 w-11 shrink-0 font-mono text-center">{h.toString().padStart(2, '0')}:00</Label>
+                                                        <Input
+                                                            id={`temp_v2_${rIdx}_${h}`}
+                                                            type="number"
+                                                            step="0.1"
+                                                            value={rec.temps[h.toString().padStart(2, '0')] || ''}
+                                                            onChange={(e) => updateTemp(rIdx, h, e.target.value)}
+                                                            className="flex-1 min-w-0 h-8 text-xs bg-white text-center font-mono font-medium px-1.5 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                            placeholder="°C"
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                    <DialogFooter className="pt-3 border-t shrink-0 flex-col gap-2.5 sm:flex-col">
+                        {tempOrder?.start_plug_in && !tempOrder?.plug_out && (
+                            <div className="w-full rounded-lg border border-rose-200 bg-rose-50/70 p-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <Label htmlFor="plug_out_temp_footer_v2" className="text-xs font-semibold text-rose-900 shrink-0 whitespace-nowrap">
+                                        Suhu Plug Out (&deg;C) <span className="text-rose-600">*</span>
+                                    </Label>
+                                    <Input
+                                        id="plug_out_temp_footer_v2"
+                                        type="number"
+                                        step="0.1"
+                                        value={plugOutTemp}
+                                        onChange={(e) => setPlugOutTemp(e.target.value)}
+                                        placeholder="Wajib isi suhu..."
+                                        className="h-8 text-xs bg-white font-medium flex-1 min-w-0 sm:max-w-[160px]"
+                                    />
                                 </div>
                                 <Button
                                     type="button"
-                                    onClick={handleSavePlugTimes}
-                                    disabled={isSubmittingPlug}
-                                    className="w-full sm:w-auto h-8 text-xs bg-gray-900 hover:bg-black text-white font-medium"
+                                    onClick={handleQuickPlugOut}
+                                    disabled={isSubmittingPlug || plugOutTemp.trim() === ''}
+                                    className="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white text-xs h-8 gap-1.5 font-semibold shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    {isSubmittingPlug ? 'Menyimpan...' : 'Simpan Waktu Plug'}
+                                    <Power className="h-3.5 w-3.5" />
+                                    Catat Plug Out Sekarang
                                 </Button>
                             </div>
-                        </div>
-
-                        {/* Section Rekam Suhu Per Jam */}
-                        <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-                                <div className="flex items-center gap-2">
-                                    <Thermometer className="h-4 w-4 sm:h-5 sm:w-5 text-orange-500 shrink-0" />
-                                    <h4 className="text-xs sm:text-sm font-bold text-gray-900">Rekam Suhu Per Jam</h4>
-                                </div>
-                                <Button type="button" size="sm" variant="outline" onClick={addDateRecord} className="flex items-center gap-1.5 h-7 sm:h-8 text-xs">
-                                    <PlusCircle className="h-3.5 w-3.5" /> Tambah Tanggal
+                        )}
+                        <div className="w-full flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                            {tempOrder?.start_plug_in ? (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => {
+                                        if (!tempOrder) return;
+                                        executeTemperaturePrint({
+                                            container_number: tempOrder.container_number,
+                                            commodity: tempOrder.commodity,
+                                            order_id: tempOrder.order_id,
+                                            no_aju: tempOrder.no_aju,
+                                            customer_name: tempOrder.order?.customer?.name || tempOrder.customer?.name,
+                                            shipper_name: tempOrder.order?.shipper?.name || tempOrder.shipper?.name,
+                                            service_type: tempOrder.product?.service_type,
+                                            entry_date: tempOrder.entry_date,
+                                            exit_date: tempOrder.exit_date,
+                                            start_plug_in: plugStartTime ? plugStartTime.replace('T', ' ') : tempOrder.start_plug_in,
+                                            plug_out: plugOutTime ? plugOutTime.replace('T', ' ') : tempOrder.plug_out,
+                                            set_point: tempSetPoint || tempOrder.set_point,
+                                            plug_duration_minutes: tempOrder.plug_duration_minutes,
+                                            total_shifts: tempOrder.total_shifts,
+                                            price_type: tempOrder.price_type,
+                                            rekam_suhu: tempRecords.map((r) => ({
+                                                tanggal: r.date,
+                                                jam_data: r.temps,
+                                            })),
+                                            order: {
+                                                order_id: tempOrder.order_id,
+                                                no_aju: tempOrder.no_aju,
+                                                customer: tempOrder.customer,
+                                                shipper: tempOrder.shipper,
+                                            },
+                                            product: tempOrder.product,
+                                        });
+                                    }}
+                                    className="w-full sm:w-auto h-9 text-xs text-gray-700 hover:text-black gap-1.5 border-gray-300"
+                                >
+                                    <Printer className="h-3.5 w-3.5" />
+                                    Cetak PDF Lembar Suhu
                                 </Button>
+                            ) : (
+                                <div />
+                            )}
+                            <div className="flex items-center gap-2 w-full sm:w-auto">
+                                <Button variant="outline" onClick={() => setIsTempDialogOpen(false)} className="flex-1 sm:flex-initial h-9 text-xs">
+                                    Tutup
+                                </Button>
+                                {tempOrder?.start_plug_in && (
+                                    <Button onClick={handleSaveTemp} className="flex-1 sm:flex-initial h-9 text-xs bg-orange-600 hover:bg-orange-700 text-white font-medium">
+                                        Simpan Rekam Suhu
+                                    </Button>
+                                )}
                             </div>
-
-                            {tempRecords.map((rec, rIdx) => (
-                                <div key={rIdx} className="space-y-2 rounded-lg border p-3 sm:p-4 bg-white shadow-2xs">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Label htmlFor={`date_v2_${rIdx}`} className="text-xs font-semibold text-gray-700 shrink-0">Tanggal:</Label>
-                                        <DateTimePicker
-                                            id={`date_v2_${rIdx}`}
-                                            value={rec.date}
-                                            onChange={(val) => updateDate(rIdx, val)}
-                                            withTime={false}
-                                            inModal={true}
-                                            placeholder="Pilih tanggal..."
-                                            className="w-44 max-w-full"
-                                        />
-                                        {tempRecords.length > 1 && (
-                                            <Button
-                                                type="button"
-                                                size="icon"
-                                                variant="destructive"
-                                                className="ml-auto h-8 w-8"
-                                                onClick={() => removeDateRecord(rIdx)}
-                                            >
-                                                <X className="h-4 w-4" />
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pt-1">
-                                        {[...Array(24)].map((_, h) => (
-                                            <div key={h} className="flex items-center gap-2 bg-gray-50/70 p-1.5 rounded-lg border border-gray-100 hover:border-gray-200 transition-colors">
-                                                <Label htmlFor={`temp_v2_${rIdx}_${h}`} className="text-xs font-semibold text-gray-700 w-12 shrink-0 font-mono text-center">{h.toString().padStart(2, '0')}:00</Label>
-                                                <Input
-                                                    id={`temp_v2_${rIdx}_${h}`}
-                                                    type="number"
-                                                    step="0.1"
-                                                    value={rec.temps[h.toString().padStart(2, '0')] || ''}
-                                                    onChange={(e) => updateTemp(rIdx, h, e.target.value)}
-                                                    className="flex-1 min-w-0 h-8 text-xs bg-white text-center font-mono font-medium px-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                                    placeholder="°C"
-                                                />
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                    <DialogFooter className="gap-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between sm:justify-between pt-3 border-t shrink-0">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                if (!tempOrder) return;
-                                executeTemperaturePrint({
-                                    container_number: tempOrder.container_number,
-                                    commodity: tempOrder.commodity,
-                                    order_id: tempOrder.order_id,
-                                    no_aju: tempOrder.no_aju,
-                                    customer_name: tempOrder.order?.customer?.name || tempOrder.customer?.name,
-                                    shipper_name: tempOrder.order?.shipper?.name || tempOrder.shipper?.name,
-                                    service_type: tempOrder.product?.service_type,
-                                    entry_date: tempOrder.entry_date,
-                                    exit_date: tempOrder.exit_date,
-                                    start_plug_in: plugStartTime ? plugStartTime.replace('T', ' ') : tempOrder.start_plug_in,
-                                    plug_out: plugOutTime ? plugOutTime.replace('T', ' ') : tempOrder.plug_out,
-                                    set_point: tempSetPoint || tempOrder.set_point,
-                                    plug_duration_minutes: tempOrder.plug_duration_minutes,
-                                    total_shifts: tempOrder.total_shifts,
-                                    price_type: tempOrder.price_type,
-                                    rekam_suhu: tempRecords.map((r) => ({
-                                        tanggal: r.date,
-                                        jam_data: r.temps,
-                                    })),
-                                    order: {
-                                        order_id: tempOrder.order_id,
-                                        no_aju: tempOrder.no_aju,
-                                        customer: tempOrder.customer,
-                                        shipper: tempOrder.shipper,
-                                    },
-                                    product: tempOrder.product,
-                                });
-                            }}
-                            className="w-full sm:w-auto h-9 text-xs text-gray-700 hover:text-black gap-1.5 border-gray-300"
-                        >
-                            <Printer className="h-3.5 w-3.5" />
-                            Cetak PDF Lembar Suhu
-                        </Button>
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <Button variant="outline" onClick={() => setIsTempDialogOpen(false)} className="flex-1 sm:flex-initial h-9 text-xs">
-                                Tutup
-                            </Button>
-                            <Button onClick={handleSaveTemp} className="flex-1 sm:flex-initial h-9 text-xs bg-orange-600 hover:bg-orange-700 text-white font-medium">
-                                Simpan Rekam Suhu
-                            </Button>
                         </div>
                     </DialogFooter>
                 </DialogContent>

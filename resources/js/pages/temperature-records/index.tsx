@@ -1672,19 +1672,20 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                 {/* Input Catat Suhu Plug In */}
                                 <div className="space-y-1.5">
                                     <Label htmlFor="quick_plug_temp" className="text-xs font-semibold text-gray-700">
-                                        Catat Suhu Saat Plug In (&deg;C)
+                                        Catat Suhu Saat Plug In (&deg;C) <span className="text-rose-500">*</span>
                                     </Label>
                                     <Input
                                         id="quick_plug_temp"
                                         type="number"
                                         step="0.1"
+                                        required
                                         value={plugInTemp}
                                         onChange={(e) => setPlugInTemp(e.target.value)}
                                         placeholder="Contoh: -18 atau 4.5"
                                         className="w-full bg-white text-xs h-9 font-medium"
                                     />
                                     <p className="text-[11px] text-gray-500">
-                                        Suhu awal saat kontainer di-plug in. Otomatis masuk ke log jam plug in di template rekam suhu.
+                                        Wajib diisi. Suhu awal saat kontainer di-plug in otomatis masuk ke log jam plug in.
                                     </p>
                                 </div>
 
@@ -1745,8 +1746,8 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                     </Button>
                                     <Button
                                         type="submit"
-                                        disabled={isSubmittingPlugIn}
-                                        className="h-9 text-xs bg-gray-900 hover:bg-black text-white font-semibold gap-1.5"
+                                        disabled={isSubmittingPlugIn || plugInTemp.trim() === ''}
+                                        className="h-9 text-xs bg-gray-900 hover:bg-black text-white font-semibold gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Zap className="h-3.5 w-3.5" />
                                         <span>{isSubmittingPlugIn ? 'Menyimpan...' : 'Simpan & Plug In'}</span>
@@ -1789,12 +1790,13 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                 {/* Input Catat Suhu Plug Out */}
                                 <div className="space-y-1.5">
                                     <Label htmlFor="quick_plugout_temp" className="text-xs font-semibold text-gray-700">
-                                        Catat Suhu Saat Plug Out (&deg;C)
+                                        Catat Suhu Saat Plug Out (&deg;C) <span className="text-rose-500">*</span>
                                     </Label>
                                     <Input
                                         id="quick_plugout_temp"
                                         type="number"
                                         step="0.1"
+                                        required
                                         value={plugOutTemp}
                                         onChange={(e) => setPlugOutTemp(e.target.value)}
                                         placeholder="Contoh: -18 atau 4.5"
@@ -1802,7 +1804,7 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                         autoFocus
                                     />
                                     <p className="text-[11px] text-gray-500">
-                                        Catat suhu akhir saat kontainer di-plug out (opsional).
+                                        Wajib diisi. Catat suhu akhir saat kontainer di-plug out.
                                     </p>
                                 </div>
 
@@ -1863,8 +1865,8 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                     </Button>
                                     <Button
                                         type="submit"
-                                        disabled={isSubmittingPlugOut}
-                                        className="h-9 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5"
+                                        disabled={isSubmittingPlugOut || plugOutTemp.trim() === ''}
+                                        className="h-9 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <Power className="h-3.5 w-3.5" />
                                         <span>{isSubmittingPlugOut ? 'Menyimpan...' : 'Simpan & Plug Out'}</span>

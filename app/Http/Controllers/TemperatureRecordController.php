@@ -150,7 +150,9 @@ class TemperatureRecordController extends Controller
         $validated = $request->validate([
             'time' => ['nullable', 'date'],
             'set_point' => ['nullable', 'numeric', 'between:-99.99,99.99'],
-            'temperature' => ['nullable', 'numeric', 'between:-99.99,99.99'],
+            'temperature' => ['required', 'numeric', 'between:-99.99,99.99'],
+        ], [
+            'temperature.required' => 'Suhu saat Plug In wajib diisi.',
         ]);
 
         $time = $request->filled('time')
@@ -223,7 +225,9 @@ class TemperatureRecordController extends Controller
 
         $validated = $request->validate([
             'time' => ['nullable', 'date'],
-            'temperature' => ['nullable', 'numeric', 'between:-99.99,99.99'],
+            'temperature' => ['required', 'numeric', 'between:-99.99,99.99'],
+        ], [
+            'temperature.required' => 'Suhu saat Plug Out wajib diisi.',
         ]);
 
         $time = $request->filled('time')

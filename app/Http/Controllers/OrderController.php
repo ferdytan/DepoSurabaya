@@ -267,6 +267,7 @@ class OrderController extends Controller
         $shipperId = $request->input('shipper_id');
         $fumigator = $request->input('fumigator');
         $excludeStatus = $request->input('exclude_status', 'active');
+        $gateInStatus = $request->input('gate_in_status', 'all');
         $dateFrom = $request->input('date_from', $request->input('start_date'));
         $dateTo = $request->input('date_to', $request->input('end_date'));
         $dateType = $request->input('date_type', 'entry_date');
@@ -343,6 +344,13 @@ class OrderController extends Controller
                       $oq->where('is_excluded_from_report', true);
                   });
             });
+        }
+
+        // Filter Status Gate In
+        if ($gateInStatus === 'gate_in') {
+            $query->whereNotNull('order_items.entry_date');
+        } elseif ($gateInStatus === 'not_gate_in') {
+            $query->whereNull('order_items.entry_date');
         }
 
         // Filter produk (multi-select: utama atau additional products)
@@ -430,6 +438,7 @@ class OrderController extends Controller
         $shipperId = $request->input('shipper_id');
         $fumigator = $request->input('fumigator');
         $excludeStatus = $request->input('exclude_status', 'active');
+        $gateInStatus = $request->input('gate_in_status', 'all');
         $dateFrom = $request->input('date_from', $request->input('start_date'));
         $dateTo = $request->input('date_to', $request->input('end_date'));
         $dateType = $request->input('date_type', 'entry_date');
@@ -477,6 +486,7 @@ class OrderController extends Controller
                 'shipper_id' => $shipperId ? (string) $shipperId : 'all',
                 'fumigator' => $fumigator ?? '',
                 'exclude_status' => $excludeStatus,
+                'gate_in_status' => $gateInStatus,
                 'search' => $search ?? '',
                 'trashed' => $trashed,
                 'date_from' => $dateFrom ?? '',

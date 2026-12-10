@@ -116,6 +116,7 @@ interface Props {
         product_ids?: number[];
         default_product_ids?: number[];
         exclude_status?: string;
+        gate_in_status?: string;
         date_from?: string;
         date_to?: string;
         date_type?: string;
@@ -227,6 +228,7 @@ export default function KarantinaIndex({
     const [shipperId, setShipperId] = useState<string>(filters.shipper_id || 'all');
     const [fumigator, setFumigator] = useState<string>(filters.fumigator || '');
     const [excludeStatus, setExcludeStatus] = useState<string>(filters.exclude_status || 'active');
+    const [gateInStatus, setGateInStatus] = useState<string>(filters.gate_in_status || 'all');
     const [dateFrom, setDateFrom] = useState<string>(filters.date_from || '');
     const [dateTo, setDateTo] = useState<string>(filters.date_to || '');
     const [dateType, setDateType] = useState<string>(filters.date_type || 'entry_date');
@@ -265,6 +267,7 @@ export default function KarantinaIndex({
         setShipperId(filters.shipper_id || 'all');
         setFumigator(filters.fumigator || '');
         setExcludeStatus(filters.exclude_status || 'active');
+        setGateInStatus(filters.gate_in_status || 'all');
         setDateFrom(filters.date_from || '');
         setDateTo(filters.date_to || '');
         setDateType(filters.date_type || 'entry_date');
@@ -280,6 +283,7 @@ export default function KarantinaIndex({
         filters.shipper_id,
         filters.fumigator,
         filters.exclude_status,
+        filters.gate_in_status,
         filters.date_from,
         filters.date_to,
         filters.date_type,
@@ -294,6 +298,7 @@ export default function KarantinaIndex({
         const fum = overrides?.fumigator !== undefined ? overrides.fumigator : fumigator;
         const pIds = overrides?.product_ids !== undefined ? overrides.product_ids : selectedProductIds;
         const exc = overrides?.exclude_status !== undefined ? overrides.exclude_status : excludeStatus;
+        const gateIn = overrides?.gate_in_status !== undefined ? overrides.gate_in_status : gateInStatus;
         const dFrom = overrides?.date_from !== undefined ? overrides.date_from : dateFrom;
         const dTo = overrides?.date_to !== undefined ? overrides.date_to : dateTo;
         const dType = overrides?.date_type !== undefined ? overrides.date_type : dateType;
@@ -308,6 +313,7 @@ export default function KarantinaIndex({
                 fumigator: fum ? fum.trim() : undefined,
                 product_ids: pIds.length > 0 ? pIds : undefined,
                 exclude_status: exc,
+                gate_in_status: gateIn === 'all' ? undefined : gateIn,
                 date_from: dFrom || undefined,
                 date_to: dTo || undefined,
                 date_type: dType,
@@ -346,6 +352,7 @@ export default function KarantinaIndex({
         setFumigator('');
         setSelectedProductIds(filters.default_product_ids || []);
         setExcludeStatus('active');
+        setGateInStatus('all');
         setDateFrom('');
         setDateTo('');
         setDateType('entry_date');
@@ -488,6 +495,7 @@ export default function KarantinaIndex({
             if (shipperId && shipperId !== 'all') params.append('shipper_id', shipperId);
             if (fumigator) params.append('fumigator', fumigator);
             if (excludeStatus) params.append('exclude_status', excludeStatus);
+            if (gateInStatus && gateInStatus !== 'all') params.append('gate_in_status', gateInStatus);
             if (dateFrom) params.append('date_from', dateFrom);
             if (dateTo) params.append('date_to', dateTo);
             if (dateType) params.append('date_type', dateType);
@@ -1323,6 +1331,7 @@ export default function KarantinaIndex({
                     shipper_id: shipperId === 'all' ? undefined : shipperId,
                     fumigator: fumigator ? fumigator.trim() : undefined,
                     exclude_status: excludeStatus,
+                    gate_in_status: gateInStatus === 'all' ? undefined : gateInStatus,
                     date_from: dateFrom || undefined,
                     date_to: dateTo || undefined,
                     date_type: dateType,
@@ -1802,8 +1811,23 @@ export default function KarantinaIndex({
                                 </Select>
                             </div>
 
-                            {/* 6. Rentang Tanggal dengan Opsi Berdasarkan */}
-                            <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+                            {/* 6. Status Gate In */}
+                            <div className="space-y-1.5">
+                                <Label className="text-xs font-semibold text-gray-700">Status Gate In</Label>
+                                <Select value={gateInStatus} onValueChange={setGateInStatus}>
+                                    <SelectTrigger className="w-full text-xs h-9 bg-white border-gray-200">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Semua (Sudah &amp; Belum Gate In)</SelectItem>
+                                        <SelectItem value="gate_in">Sudah Gate In</SelectItem>
+                                        <SelectItem value="not_gate_in">Belum Gate In</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            {/* 7. Rentang Tanggal dengan Opsi Berdasarkan */}
+                            <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
                                 <div className="flex items-center justify-between">
                                     <Label className="text-xs font-semibold text-gray-700">Rentang Tanggal</Label>
                                     <div className="flex items-center gap-1.5">

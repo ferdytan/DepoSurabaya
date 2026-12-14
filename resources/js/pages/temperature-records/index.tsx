@@ -12,6 +12,12 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, ChevronDown, ChevronUp, Clock, Eye, Pencil, Plus, Power, Printer, RotateCcw, Search, Thermometer, Trash2, User as UserIcon, X, Zap } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { executeTemperaturePrint, executeTemperatureRekapPrint } from '@/components/temperature-print-modal';
+import {
+    extractSuhuUserName,
+    extractSuhuValue,
+    getUniqueOfficersFromJamData,
+    type JamDataRecord,
+} from '@/lib/temperature';
 
 type TemperatureRecordItem = {
     id: number;
@@ -43,7 +49,7 @@ type TemperatureRecordItem = {
     rekam_suhu: Array<{
         id: number;
         tanggal: string;
-        jam_data: Record<string, string>;
+        jam_data: JamDataRecord;
         user?: { id: number; name: string } | null;
     }>;
 };
@@ -447,7 +453,8 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
         // Prioritaskan entri yang memiliki input suhu tidak kosong
         for (const rekam of rekamList) {
             const entries = Object.entries(rekam.jam_data || {})
-                .filter(([_, val]) => val !== null && val !== undefined && String(val).trim() !== '')
+                .map(([jam, val]) => [jam, extractSuhuValue(val)] as const)
+                .filter(([_, val]) => val !== '')
                 .sort(([a], [b]) => b.localeCompare(a));
             if (entries.length > 0) {
                 return {
@@ -464,7 +471,7 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                 return {
                     tanggal: rekam.tanggal,
                     jam: entries[0][0],
-                    suhu: entries[0][1],
+                    suhu: extractSuhuValue(entries[0][1]),
                 };
             }
         }
@@ -1114,22 +1121,33 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                         <div className="space-y-3">
                                                                             {item.rekam_suhu.map((suhu, sIdx) => {
                                                                                 const sortedEntries = Object.entries(suhu.jam_data || {}).sort(([a], [b]) => a.localeCompare(b));
+                                                                                const dailyOfficers = isSuperAdmin
+                                                                                    ? getUniqueOfficersFromJamData(suhu.jam_data, suhu.user?.name)
+                                                                                    : [];
 
                                                                                 return (
                                                                                     <div
                                                                                         key={sIdx}
                                                                                         className="rounded-xl border border-gray-200 bg-white p-3 shadow-2xs space-y-3"
                                                                                     >
-                                                                                        <div className="flex items-center justify-between border-b border-gray-100 pb-2">
-                                                                                            <div className="flex items-center gap-2">
-                                                                                                <span className="text-xs font-bold text-gray-900">
+                                                                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2">
+                                                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                                                <span className="text-xs font-bold text-gray-900 mr-1">
                                                                                                     Tanggal: {suhu.tanggal}
                                                                                                 </span>
-                                                                                                {isSuperAdmin && suhu.user && (
-                                                                                                    <span className="inline-flex items-center gap-1 text-[10px] text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-medium">
-                                                                                                        <UserIcon className="h-2.5 w-2.5 text-blue-600" />
-                                                                                                        {suhu.user.name}
-                                                                                                    </span>
+                                                                                                {isSuperAdmin && dailyOfficers.length > 0 && (
+                                                                                                    <div className="flex flex-wrap items-center gap-1">
+                                                                                                        {dailyOfficers.map((officerName) => (
+                                                                                                            <span
+                                                                                                                key={officerName}
+                                                                                                                className="inline-flex items-center gap-1 text-[10px] text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded font-medium"
+                                                                                                                title={`Petugas pencatat suhu pada ${suhu.tanggal}: ${officerName}`}
+                                                                                                            >
+                                                                                                                <UserIcon className="h-2.5 w-2.5 text-blue-600" />
+                                                                                                                {officerName}
+                                                                                                            </span>
+                                                                                                        ))}
+                                                                                                    </div>
                                                                                                 )}
                                                                                             </div>
                                                                                             <span className="text-[11px] text-gray-500 font-medium">
@@ -1148,20 +1166,29 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
 
                                                                                                 let activeKey: string | undefined = undefined;
                                                                                                 if (matchingKeys.length > 0) {
-                                                                                                    const withVal = matchingKeys.filter((k) => suhu.jam_data[k] !== undefined && suhu.jam_data[k] !== null && String(suhu.jam_data[k]).trim() !== '');
+                                                                                                    const withVal = matchingKeys.filter((k) => extractSuhuValue(suhu.jam_data[k]) !== '');
                                                                                                     activeKey = withVal.length > 0 ? withVal[0] : matchingKeys[0];
                                                                                                 }
 
-                                                                                                const val = activeKey ? suhu.jam_data[activeKey] : (suhu.jam_data[hourStr] || suhu.jam_data[`${hourStr}:00`]);
-                                                                                                const hasVal = val !== undefined && val !== null && String(val).trim() !== '';
+                                                                                                const rawEntry = activeKey ? suhu.jam_data[activeKey] : (suhu.jam_data[hourStr] || suhu.jam_data[`${hourStr}:00`]);
+                                                                                                const val = extractSuhuValue(rawEntry);
+                                                                                                const hasVal = val !== '';
+                                                                                                const officerName = isSuperAdmin
+                                                                                                    ? extractSuhuUserName(rawEntry, suhu.user?.name)
+                                                                                                    : null;
 
                                                                                                 const displayLabel = activeKey && (activeKey.includes(':') || activeKey.includes('.'))
                                                                                                     ? activeKey
                                                                                                     : `${hourStr}:00`;
 
+                                                                                                const tooltipText = hasVal
+                                                                                                    ? `${displayLabel} — ${val}°C${officerName ? ` (Dicatat oleh: ${officerName})` : ''}`
+                                                                                                    : `${displayLabel} — Belum ada catatan`;
+
                                                                                                 return (
                                                                                                     <div
                                                                                                         key={h}
+                                                                                                        title={tooltipText}
                                                                                                         className={`p-1.5 rounded-lg border text-center transition-all ${
                                                                                                             hasVal
                                                                                                                 ? 'bg-sky-50 border-sky-300 text-sky-950 font-bold'
@@ -1174,6 +1201,11 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                                                         <div className="text-xs font-mono mt-0.5">
                                                                                                             {hasVal ? `${val}°C` : '-'}
                                                                                                         </div>
+                                                                                                        {isSuperAdmin && hasVal && officerName && (
+                                                                                                            <div className="text-[9px] font-normal text-sky-700/80 truncate mt-0.5 leading-tight">
+                                                                                                                {officerName.split(' ')[0]}
+                                                                                                            </div>
+                                                                                                        )}
                                                                                                     </div>
                                                                                                 );
                                                                                             })}
@@ -1185,14 +1217,20 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                                                 <span className="text-[11px] font-bold text-gray-500">
                                                                                                     Entri Khusus:
                                                                                                 </span>
-                                                                                                {sortedEntries.map(([jamKey, tempVal], eIdx) => {
+                                                                                                {sortedEntries.map(([jamKey, rawTempVal], eIdx) => {
                                                                                                     const isFirst = eIdx === 0;
                                                                                                     const isLast = eIdx === sortedEntries.length - 1 && sortedEntries.length > 1;
                                                                                                     const isMinute = jamKey.includes(':') && !jamKey.endsWith(':00');
+                                                                                                    const tempVal = extractSuhuValue(rawTempVal);
+                                                                                                    const officerName = isSuperAdmin
+                                                                                                        ? extractSuhuUserName(rawTempVal, suhu.user?.name)
+                                                                                                        : null;
+                                                                                                    const jamLabel = jamKey.includes(':') ? jamKey : `${jamKey}:00`;
 
                                                                                                     return (
                                                                                                         <span
                                                                                                             key={jamKey}
+                                                                                                            title={`${jamLabel} — ${tempVal}°C${officerName ? ` (Dicatat oleh: ${officerName})` : ''}`}
                                                                                                             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border ${
                                                                                                                 isFirst && isMinute
                                                                                                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold'
@@ -1202,7 +1240,7 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                                                             }`}
                                                                                                         >
                                                                                                             <span>
-                                                                                                                {jamKey.includes(':') ? jamKey : `${jamKey}:00`}:
+                                                                                                                {jamLabel}:
                                                                                                             </span>
                                                                                                             <span className="font-bold">
                                                                                                                 {tempVal}°C

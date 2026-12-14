@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import DateTimePicker from '@/components/date-time-picker';
 import AppLayout from '@/layouts/app-layout';
 import OrdersLayout from '@/layouts/orders/layout';
+import { normalizeJamDataToStrings, type JamDataRecord } from '@/lib/temperature';
 import { BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 import axios from 'axios';
@@ -86,7 +87,7 @@ interface OrderItemData {
     price_value?: string | number;
     additional_products: { id: number; pivot?: { price_value?: number } }[];
     additional_product_prices?: string[];
-    rekam_suhu: { tanggal: string; jam_data: { [hour: string]: string } }[];
+    rekam_suhu: { tanggal: string; jam_data: JamDataRecord }[];
 }
 
 interface OrderProps {
@@ -123,7 +124,7 @@ export default function EditOrder({ order, customers, shippers, return_url: init
     const initialOrderItems = order.items.map((item) => {
         const temperatureObj: { [date: string]: { [hour: string]: string } } = {};
         item.rekam_suhu.forEach((rec) => {
-            temperatureObj[rec.tanggal] = rec.jam_data;
+            temperatureObj[rec.tanggal] = normalizeJamDataToStrings(rec.jam_data);
         });
         const addPrices = item.additional_product_prices && item.additional_product_prices.length > 0
             ? item.additional_product_prices

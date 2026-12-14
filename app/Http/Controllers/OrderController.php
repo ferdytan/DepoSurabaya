@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use App\Models\OrderItem;
+use App\Models\OrderItemRekamSuhu;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\ActivityLog;
@@ -818,15 +819,7 @@ class OrderController extends Controller
 
             // --- REKAM SUHU ---
             if (!empty($itemData['temperature']) && is_array($itemData['temperature'])) {
-                foreach ($itemData['temperature'] as $tanggal => $jamData) {
-                    if (is_string($tanggal) && is_array($jamData)) {
-                        $orderItem->rekamSuhu()->create([
-                            'user_id' => auth()->id(),
-                            'tanggal' => $tanggal,
-                            'jam_data' => $jamData,
-                        ]);
-                    }
-                }
+                $this->syncTemperatureBulkForOrderItem($orderItem, $itemData['temperature'], 'entry_suhu_bulk');
             }
         }
 
@@ -1188,25 +1181,11 @@ foreach ($itemData['additional_product_ids'] as $additional_product_id) {
 // Sinkronisasi produk tambahan
 $orderItem->additionalProducts()->sync($syncData);
 
-                // --- UPDATE REKAM SUHU UNTUK ITEM LAMA ---
-                $orderItem->rekamSuhu()->forceDelete(); // Hapus semua rekaman lama
-
-                if (!empty($itemData['temperature']) && is_array($itemData['temperature'])) {
-                    foreach ($itemData['temperature'] as $tanggal => $jamData) {
-                        if (is_string($tanggal) && is_array($jamData)) {
-                            $orderItem->rekamSuhu()->create([
-                                'user_id' => auth()->id(),
-                                'tanggal' => $tanggal,
-                                'jam_data' => $jamData,
-                            ]);
-                        }
-                    }
-                    if (auth()->check()) {
-                        $orderItem->temperature_by_user_id = auth()->id();
-                        $orderItem->temperature_recorded_at = now();
-                        $orderItem->saveQuietly();
-                    }
-                }
+                // --- UPDATE REKAM SUHU UNTUK ITEM LAMA (Hanya ubah jam/tanggal yang benar-benar berubah) ---
+                $incomingTemp = (!empty($itemData['temperature']) && is_array($itemData['temperature']))
+                    ? $itemData['temperature']
+                    : [];
+                $this->syncTemperatureBulkForOrderItem($orderItem, $incomingTemp, 'update_suhu_order');
 
                 $this->syncOrderItemShiftAfterTemperatureUpdate($orderItem->id);
 
@@ -1271,15 +1250,7 @@ $orderItem->additionalProducts()->sync($syncData);
 
                 // --- TAMBAH REKAM SUHU UNTUK ITEM BARU ---
                 if (!empty($itemData['temperature']) && is_array($itemData['temperature'])) {
-                    foreach ($itemData['temperature'] as $tanggal => $jamData) {
-                        if (is_string($tanggal) && is_array($jamData)) {
-                            $orderItem->rekamSuhu()->create([
-                                'user_id' => auth()->id(),
-                                'tanggal' => $tanggal,
-                                'jam_data' => $jamData,
-                            ]);
-                        }
-                    }
+                    $this->syncTemperatureBulkForOrderItem($orderItem, $itemData['temperature'], 'entry_suhu_bulk');
                 }
 
                 $this->syncOrderItemShiftAfterTemperatureUpdate($orderItem->id);
@@ -1547,13 +1518,13 @@ public function updateTemperature(Request $request, $id)
 {
     // Mode 1: Hapus satu entri jam tertentu
     if ($request->has('delete_tanggal') && $request->has('delete_jam')) {
-        $rekam = \App\Models\OrderItemRekamSuhu::where('order_item_id', $id)
+        $rekam = OrderItemRekamSuhu::where('order_item_id', $id)
             ->where('tanggal', $request->delete_tanggal)
             ->first();
 
         if ($rekam) {
             $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
-            $deletedVal = $jamData[$request->delete_jam] ?? null;
+            $deletedVal = OrderItemRekamSuhu::extractSuhuValue($jamData[$request->delete_jam] ?? null);
             unset($jamData[$request->delete_jam]);
             if (empty($jamData)) {
                 $rekam->delete();
@@ -1571,7 +1542,13 @@ public function updateTemperature(Request $request, $id)
                     'OrderItem',
                     $id,
                     ['tanggal' => $request->delete_tanggal, 'jam' => $request->delete_jam, 'suhu' => $deletedVal],
-                    ['user_name' => auth()->user()->name, 'recorded_at' => now()->toDateTimeString()]
+                    [
+                        'tanggal' => $request->delete_tanggal,
+                        'jam' => $request->delete_jam,
+                        'suhu' => $deletedVal,
+                        'user_name' => auth()->user()->name,
+                        'recorded_at' => now()->toDateTimeString(),
+                    ]
                 );
             }
         }
@@ -1596,14 +1573,14 @@ public function updateTemperature(Request $request, $id)
             'suhu' => 'required',
         ]);
 
-        $rekam = \App\Models\OrderItemRekamSuhu::firstOrNew([
+        $rekam = OrderItemRekamSuhu::firstOrNew([
             'order_item_id' => $id,
             'tanggal' => $request->tanggal,
         ]);
 
         $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
-        $oldVal = $jamData[$request->jam] ?? null;
-        $jamData[$request->jam] = (string) $request->suhu;
+        $oldVal = OrderItemRekamSuhu::extractSuhuValue($jamData[$request->jam] ?? null);
+        $jamData[$request->jam] = OrderItemRekamSuhu::makeEntry((string) $request->suhu, auth()->user());
 
         // Urutkan jam secara kronologis
         ksort($jamData);
@@ -1640,47 +1617,13 @@ public function updateTemperature(Request $request, $id)
         return redirect()->back()->with('success', 'Catatan suhu ' . $request->jam . ' (' . $request->suhu . '°C) berhasil disimpan');
     }
 
-    // Mode 3: Format array penuh (existing)
+    // Mode 3: Format array penuh (bandingkan dengan data lama agar tidak menimpa petugas yang tidak berubah)
     $request->validate([
         'temperature' => 'required|array',
     ]);
 
-    // Hapus semua rekaman suhu untuk order_item ini dulu
-    \DB::table('order_item_rekam_suhus')->where('order_item_id', $id)->delete();
-
-    // Simpan data baru dari frontend
-    foreach ($request->temperature as $tanggal => $jam_data) {
-        if (is_array($jam_data) && !empty($jam_data)) {
-            ksort($jam_data);
-            \DB::table('order_item_rekam_suhus')->insert([
-                'order_item_id' => $id,
-                'user_id' => auth()->id(),
-                'tanggal' => $tanggal,
-                'jam_data' => json_encode($jam_data),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-    }
-
-    $orderItem = OrderItem::find($id);
-    if ($orderItem && auth()->check()) {
-        $orderItem->temperature_by_user_id = auth()->id();
-        $orderItem->temperature_recorded_at = now();
-        $orderItem->saveQuietly();
-
-        ActivityLog::log(
-            'entry_suhu_bulk',
-            'OrderItem',
-            $orderItem->id,
-            null,
-            [
-                'user_name' => auth()->user()->name,
-                'recorded_at' => now()->toDateTimeString(),
-                'dates_count' => count($request->temperature),
-            ]
-        );
-    }
+    $orderItem = OrderItem::findOrFail($id);
+    $this->syncTemperatureBulkForOrderItem($orderItem, $request->temperature, 'update_suhu_order');
 
     $this->syncOrderItemShiftAfterTemperatureUpdate($id);
 
@@ -1718,7 +1661,6 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
         ->where('model_id', $orderItem->id)
         ->with('user:id,name')
         ->latest()
-        ->take(50)
         ->get();
 
     // 1. Cari log Plug In (action 'plug_in' atau 'start_plug_in')
@@ -1810,6 +1752,139 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
             ];
         }),
     ]);
+}
+
+/**
+ * Sinkronisasi data suhu bulk (Mode 3 / Edit Order) secara selektif:
+ * hanya mengubah jam/tanggal yang nilainya benar-benar berubah dan mencatat diff ke ActivityLog.
+ */
+private function syncTemperatureBulkForOrderItem(OrderItem $orderItem, array $incomingTemperature, string $logAction = 'update_suhu_order'): void
+{
+    $currentUser = auth()->user();
+    $existingRows = OrderItemRekamSuhu::where('order_item_id', $orderItem->id)
+        ->with('user:id,name')
+        ->get()
+        ->keyBy('tanggal');
+
+    $changes = [];
+    $processedDates = [];
+
+    foreach ($incomingTemperature as $tanggal => $rawJamData) {
+        if (!is_string($tanggal) || !is_array($rawJamData)) {
+            continue;
+        }
+
+        $processedDates[$tanggal] = true;
+        $existingRow = $existingRows->get($tanggal);
+        $oldJamData = $existingRow
+            ? (is_array($existingRow->jam_data) ? $existingRow->jam_data : (json_decode($existingRow->jam_data ?? '[]', true) ?: []))
+            : [];
+
+        $newJamData = [];
+        $dateChanged = false;
+
+        foreach ($rawJamData as $jam => $rawVal) {
+            $newSuhu = OrderItemRekamSuhu::extractSuhuValue($rawVal);
+            if ($newSuhu === null) {
+                continue;
+            }
+
+            $oldEntry = $oldJamData[$jam] ?? null;
+            $oldSuhu = OrderItemRekamSuhu::extractSuhuValue($oldEntry);
+
+            if ($oldEntry !== null && $oldSuhu === $newSuhu) {
+                // Nilai tidak berubah -> pertahankan identitas petugas pencatat aslinya
+                $newJamData[$jam] = $oldEntry;
+            } else {
+                $newJamData[$jam] = OrderItemRekamSuhu::makeEntry($newSuhu, $currentUser);
+                $dateChanged = true;
+                $changes[] = [
+                    'tanggal' => $tanggal,
+                    'jam' => (string) $jam,
+                    'old_suhu' => $oldSuhu,
+                    'new_suhu' => $newSuhu,
+                ];
+            }
+        }
+
+        // Cek apakah ada jam pada tanggal ini yang dihapus
+        foreach ($oldJamData as $oldJam => $oldEntry) {
+            $oldSuhu = OrderItemRekamSuhu::extractSuhuValue($oldEntry);
+            if ($oldSuhu !== null && !array_key_exists($oldJam, $newJamData)) {
+                $dateChanged = true;
+                $changes[] = [
+                    'tanggal' => $tanggal,
+                    'jam' => (string) $oldJam,
+                    'old_suhu' => $oldSuhu,
+                    'new_suhu' => null,
+                ];
+            }
+        }
+
+        if (empty($newJamData)) {
+            if ($existingRow) {
+                $existingRow->forceDelete();
+            }
+        } elseif ($dateChanged) {
+            ksort($newJamData);
+            if ($existingRow) {
+                $existingRow->jam_data = $newJamData;
+                if ($currentUser) {
+                    $existingRow->user_id = $currentUser->id;
+                }
+                $existingRow->save();
+            } else {
+                $orderItem->rekamSuhu()->create([
+                    'user_id' => $currentUser?->id,
+                    'tanggal' => $tanggal,
+                    'jam_data' => $newJamData,
+                ]);
+            }
+        }
+    }
+
+    // Cek apakah ada tanggal lama yang dihapus seluruhnya
+    foreach ($existingRows as $oldTanggal => $existingRow) {
+        if (isset($processedDates[$oldTanggal])) {
+            continue;
+        }
+        $oldJamData = is_array($existingRow->jam_data) ? $existingRow->jam_data : (json_decode($existingRow->jam_data ?? '[]', true) ?: []);
+        foreach ($oldJamData as $oldJam => $oldEntry) {
+            $oldSuhu = OrderItemRekamSuhu::extractSuhuValue($oldEntry);
+            if ($oldSuhu !== null) {
+                $changes[] = [
+                    'tanggal' => $oldTanggal,
+                    'jam' => (string) $oldJam,
+                    'old_suhu' => $oldSuhu,
+                    'new_suhu' => null,
+                ];
+            }
+        }
+        $existingRow->forceDelete();
+    }
+
+    if (!empty($changes) && $currentUser) {
+        $orderItem->temperature_by_user_id = $currentUser->id;
+        $orderItem->temperature_recorded_at = now();
+        $orderItem->saveQuietly();
+
+        $firstChange = $changes[0];
+        ActivityLog::log(
+            $logAction,
+            'OrderItem',
+            $orderItem->id,
+            ['changes' => array_map(fn ($c) => ['tanggal' => $c['tanggal'], 'jam' => $c['jam'], 'suhu' => $c['old_suhu']], $changes)],
+            [
+                'tanggal' => $firstChange['tanggal'],
+                'jam' => $firstChange['jam'],
+                'suhu' => $firstChange['new_suhu'],
+                'changes' => $changes,
+                'changes_count' => count($changes),
+                'user_name' => $currentUser->name,
+                'recorded_at' => now()->toDateTimeString(),
+            ]
+        );
+    }
 }
 
 /**

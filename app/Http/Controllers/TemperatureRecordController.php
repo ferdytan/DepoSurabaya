@@ -183,7 +183,7 @@ class TemperatureRecordController extends Controller
             ]);
 
             $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
-            $jamData[$jamKey] = (string) $request->input('temperature');
+            $jamData[$jamKey] = OrderItemRekamSuhu::makeEntry((string) $request->input('temperature'), auth()->user());
             ksort($jamData);
 
             $rekam->jam_data = $jamData;
@@ -201,8 +201,11 @@ class TemperatureRecordController extends Controller
                 null,
                 [
                     'start_plug_in' => $orderItem->start_plug_in,
+                    'tanggal' => $time->format('Y-m-d'),
+                    'jam' => $time->format('H:i'),
                     'set_point' => $orderItem->set_point,
                     'temperature' => $request->input('temperature'),
+                    'suhu' => (string) $request->input('temperature'),
                     'user_name' => auth()->user()->name,
                     'recorded_at' => now()->toDateTimeString(),
                 ]
@@ -251,7 +254,7 @@ class TemperatureRecordController extends Controller
             ]);
 
             $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
-            $jamData[$jamKey] = (string) $request->input('temperature');
+            $jamData[$jamKey] = OrderItemRekamSuhu::makeEntry((string) $request->input('temperature'), auth()->user());
             ksort($jamData);
 
             $rekam->jam_data = $jamData;
@@ -281,7 +284,10 @@ class TemperatureRecordController extends Controller
                 null,
                 [
                     'plug_out' => $orderItem->plug_out,
+                    'tanggal' => $time->format('Y-m-d'),
+                    'jam' => $time->format('H:i'),
                     'temperature' => $request->input('temperature'),
+                    'suhu' => (string) $request->input('temperature'),
                     'total_shifts' => $orderItem->total_shifts,
                     'user_name' => auth()->user()->name,
                     'recorded_at' => now()->toDateTimeString(),

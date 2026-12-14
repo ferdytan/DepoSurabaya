@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Printer, Download, Eye, FileText, CheckCircle2, Zap, Clock, Thermometer, ShieldCheck } from 'lucide-react';
+import { extractSuhuValue, type JamDataRecord } from '@/lib/temperature';
 
 export interface TemperaturePrintData {
     id?: number;
@@ -28,7 +29,7 @@ export interface TemperaturePrintData {
     rekam_suhu?: Array<{
         id?: number;
         tanggal: string;
-        jam_data: Record<string, string>;
+        jam_data: JamDataRecord;
     }>;
     temperature?: Record<string, Record<string, string>>;
     order?: {
@@ -98,7 +99,7 @@ export function formatDateIndoFull(dateStr: string): string {
 export interface DayRecord {
     tanggal: string;
     tanggalFormatted: string;
-    jamData: Record<string, string>;
+    jamData: JamDataRecord;
     row1: Array<{ hour: string; label: string; value: string | null }>; // 00 to 11
     row2: Array<{ hour: string; label: string; value: string | null }>; // 12 to 23
     customEntries: Array<{ time: string; value: string }>;
@@ -111,7 +112,7 @@ export interface DayRecord {
 export function parseDayRecords(data: TemperaturePrintData | null): DayRecord[] {
     if (!data) return [];
 
-    const rawRecords: Array<{ tanggal: string; jam_data: Record<string, string> }> = [];
+    const rawRecords: Array<{ tanggal: string; jam_data: JamDataRecord }> = [];
 
     if (Array.isArray(data.rekam_suhu) && data.rekam_suhu.length > 0) {
         data.rekam_suhu.forEach((r) => {
@@ -148,7 +149,7 @@ export function parseDayRecords(data: TemperaturePrintData | null): DayRecord[] 
 
             let activeKey: string | undefined = undefined;
             if (matchingKeys.length > 0) {
-                const withVal = matchingKeys.filter((k) => jamData[k] !== undefined && jamData[k] !== null && String(jamData[k]).trim() !== '');
+                const withVal = matchingKeys.filter((k) => extractSuhuValue(jamData[k]) !== '');
                 activeKey = withVal.length > 0 ? withVal[0] : matchingKeys[0];
             }
 
@@ -159,9 +160,10 @@ export function parseDayRecords(data: TemperaturePrintData | null): DayRecord[] 
                 usedKeys.add(`${hour}:00`);
             }
 
-            const val = activeKey ? jamData[activeKey] : (jamData[hour] ?? jamData[`${hour}:00`] ?? null);
-            if (val !== null && val !== undefined && val !== '') {
-                const num = parseFloat(String(val).replace(',', '.'));
+            const rawVal = activeKey ? jamData[activeKey] : (jamData[hour] ?? jamData[`${hour}:00`] ?? null);
+            const val = extractSuhuValue(rawVal);
+            if (val !== '') {
+                const num = parseFloat(val.replace(',', '.'));
                 if (!isNaN(num)) numericTemps.push(num);
             }
 
@@ -172,7 +174,7 @@ export function parseDayRecords(data: TemperaturePrintData | null): DayRecord[] 
             return {
                 hour,
                 label,
-                value: val !== null && val !== undefined && val !== '' ? String(val) : null,
+                value: val !== '' ? val : null,
             };
         };
 
@@ -185,9 +187,10 @@ export function parseDayRecords(data: TemperaturePrintData | null): DayRecord[] 
         // Custom minute entries (e.g. 09:25 or 14:15 jika ada lebih dari 1 entri dalam jam yang sama)
         const customEntries: Array<{ time: string; value: string }> = [];
         Object.entries(jamData).forEach(([k, v]) => {
-            if (!usedKeys.has(k) && v !== '' && v !== null && v !== undefined) {
-                customEntries.push({ time: k, value: String(v) });
-                const num = parseFloat(String(v).replace(',', '.'));
+            const val = extractSuhuValue(v);
+            if (!usedKeys.has(k) && val !== '') {
+                customEntries.push({ time: k, value: val });
+                const num = parseFloat(val.replace(',', '.'));
                 if (!isNaN(num)) numericTemps.push(num);
             }
         });

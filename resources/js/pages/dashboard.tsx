@@ -1,5 +1,6 @@
 import { BreadcrumbItem } from '@/types';
 import AppLayout from '@/layouts/app-layout';
+import { extractSuhuValue, type JamDataRecord } from '@/lib/temperature';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -75,12 +76,12 @@ interface ContainerItem {
     rekam_suhu?: Array<{
         id?: number;
         tanggal: string;
-        jam_data: Record<string, string>;
+        jam_data: JamDataRecord;
     }>;
     rekamSuhu?: Array<{
         id?: number;
         tanggal: string;
-        jam_data: Record<string, string>;
+        jam_data: JamDataRecord;
     }>;
 }
 
@@ -934,7 +935,7 @@ function getLatestSuhu(item: ContainerItem) {
             });
             return {
                 time: jam.includes(':') ? jam : `${jam}:00`,
-                temp,
+                temp: extractSuhuValue(temp),
                 date: rec.tanggal,
                 total,
             };
@@ -2629,7 +2630,7 @@ function CheckerMobileApp({
 
                                                                     <div className="flex items-center gap-3">
                                                                         <span className="font-mono font-black text-sm text-cyan-900">
-                                                                            {tempV}°C
+                                                                            {extractSuhuValue(tempV)}°C
                                                                         </span>
                                                                         <button
                                                                             type="button"

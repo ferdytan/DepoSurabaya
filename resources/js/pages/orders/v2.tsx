@@ -1,4 +1,5 @@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ACTIVITY_ACTION_LABELS, formatActivityLogDetail } from '@/lib/temperature';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Fragment, useEffect, useState } from 'react';
@@ -344,6 +345,8 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
 
     // Modal Riwayat Log Petugas (Khusus Super Admin)
     const [isActivityLogOpen, setIsActivityLogOpen] = useState(false);
+    const [activityLogFilter, setActivityLogFilter] = useState<'all' | 'suhu' | 'gate_plug'>('all');
+    const [activityLogSearch, setActivityLogSearch] = useState('');
     const [activityLogData, setActivityLogData] = useState<{
         container_number: string;
         entry_date?: string | null;
@@ -2197,41 +2200,92 @@ export default function OrdersV2Index({ orders, filters: rawFilters }: Props) {
 
                                 {/* Timeline Log Kronologis */}
                                 <div className="space-y-2 pt-2">
-                                    <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">Riwayat Aktivitas</h4>
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                        <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">
+                                            Riwayat Aktivitas ({activityLogData.logs.length})
+                                        </h4>
+                                        {activityLogData.logs.length > 0 && (
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5 text-[11px]">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActivityLogFilter('all')}
+                                                        className={`px-2 py-0.5 rounded font-medium ${activityLogFilter === 'all' ? 'bg-white text-gray-900 shadow-2xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                                    >
+                                                        Semua
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActivityLogFilter('suhu')}
+                                                        className={`px-2 py-0.5 rounded font-medium ${activityLogFilter === 'suhu' ? 'bg-white text-sky-700 shadow-2xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                                    >
+                                                        Suhu
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setActivityLogFilter('gate_plug')}
+                                                        className={`px-2 py-0.5 rounded font-medium ${activityLogFilter === 'gate_plug' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                                    >
+                                                        Gate &amp; Plug
+                                                    </button>
+                                                </div>
+                                                <input
+                                                    type="text"
+                                                    value={activityLogSearch}
+                                                    onChange={(e) => setActivityLogSearch(e.target.value)}
+                                                    placeholder="Cari petugas / tgl..."
+                                                    className="h-7 w-36 sm:w-44 rounded-md border border-gray-200 px-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
                                     {activityLogData.logs.length === 0 ? (
                                         <div className="text-xs text-gray-400 italic py-4 text-center bg-gray-50 rounded-lg">
                                             Belum ada catatan aktivitas audit baru untuk kontainer ini.
                                         </div>
                                     ) : (
                                         <div className="divide-y divide-gray-100 border rounded-lg overflow-hidden bg-white">
-                                            {activityLogData.logs.map((log) => {
-                                                const actionLabels: Record<string, { label: string; color: string }> = {
-                                                    update_gate_in: { label: 'Update Gate In', color: 'bg-blue-100 text-blue-800' },
-                                                    update_gate_out: { label: 'Update Gate Out', color: 'bg-amber-100 text-amber-800' },
-                                                    entry_suhu: { label: 'Catat Suhu', color: 'bg-sky-100 text-sky-800' },
-                                                    entry_suhu_bulk: { label: 'Simpan Rekam Suhu', color: 'bg-cyan-100 text-cyan-800' },
-                                                    delete_suhu: { label: 'Hapus Entri Suhu', color: 'bg-red-100 text-red-800' },
-                                                    plug_in: { label: 'Start Plug In', color: 'bg-emerald-100 text-emerald-800' },
-                                                    plug_out: { label: 'Plug Out', color: 'bg-rose-100 text-rose-800' },
-                                                    update_plug_times: { label: 'Edit Waktu Plug', color: 'bg-indigo-100 text-indigo-800' },
-                                                    reset_plug: { label: 'Reset Status Plug', color: 'bg-gray-100 text-gray-800' },
-                                                };
-                                                const act = actionLabels[log.action] || { label: log.action, color: 'bg-gray-100 text-gray-800' };
+                                            {activityLogData.logs
+                                                .filter((log) => {
+                                                    const isSuhuAction = ['entry_suhu', 'entry_suhu_bulk', 'update_suhu_order', 'delete_suhu'].includes(log.action);
+                                                    if (activityLogFilter === 'suhu' && !isSuhuAction) return false;
+                                                    if (activityLogFilter === 'gate_plug' && isSuhuAction) return false;
+                                                    if (activityLogSearch.trim() !== '') {
+                                                        const q = activityLogSearch.toLowerCase();
+                                                        const detail = formatActivityLogDetail(log) || '';
+                                                        return (
+                                                            log.user_name.toLowerCase().includes(q) ||
+                                                            detail.toLowerCase().includes(q) ||
+                                                            log.created_at.toLowerCase().includes(q)
+                                                        );
+                                                    }
+                                                    return true;
+                                                })
+                                                .map((log) => {
+                                                    const act = ACTIVITY_ACTION_LABELS[log.action] || { label: log.action, color: 'bg-gray-100 text-gray-800' };
+                                                    const detailText = formatActivityLogDetail(log);
 
-                                                return (
-                                                    <div key={log.id} className="p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-gray-50/70">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${act.color}`}>
-                                                                {act.label}
-                                                            </span>
-                                                            <span className="font-semibold text-gray-900">{log.user_name}</span>
+                                                    return (
+                                                        <div key={log.id} className="p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-gray-50/70">
+                                                            <div className="space-y-1">
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${act.color}`}>
+                                                                        {act.label}
+                                                                    </span>
+                                                                    <span className="font-semibold text-gray-900">{log.user_name}</span>
+                                                                </div>
+                                                                {detailText && (
+                                                                    <div className="text-[11px] text-gray-600 font-mono">
+                                                                        {detailText}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                            <div className="text-gray-600 text-xs font-normal shrink-0">
+                                                                {log.created_at}
+                                                            </div>
                                                         </div>
-                                                        <div className="text-gray-600 text-xs font-normal">
-                                                            {log.created_at}
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
+                                                    );
+                                                })}
                                         </div>
                                     )}
                                 </div>

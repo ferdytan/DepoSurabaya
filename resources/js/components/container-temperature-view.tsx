@@ -4,6 +4,7 @@ import TemperaturePrintModal, {
     formatDateTimeIndo,
     type TemperaturePrintData,
 } from '@/components/temperature-print-modal';
+import { type JamDataRecord } from '@/lib/temperature';
 import { Button } from '@/components/ui/button';
 import {
     Thermometer,
@@ -22,7 +23,7 @@ interface ContainerTemperatureViewProps {
     rekamSuhu?: Array<{
         id?: number;
         tanggal: string;
-        jam_data: Record<string, string>;
+        jam_data: JamDataRecord;
     }>;
     startPlugIn?: string | null;
     plugOut?: string | null;

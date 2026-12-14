@@ -345,7 +345,8 @@ class ReeferShiftCalculationService
                     $tanggal = $item->tanggal;
                     $jamData = is_array($item->jam_data) ? $item->jam_data : (json_decode($item->jam_data ?? '[]', true) ?: []);
                     foreach ($jamData as $hStr => $val) {
-                        if ($val !== null && trim((string) $val) !== '') {
+                        $suhuVal = OrderItemRekamSuhu::extractSuhuValue($val);
+                        if ($suhuVal !== null) {
                             $hInt = (int) explode(':', (string) $hStr)[0];
                             $keyStr = sprintf('%s %02d', $tanggal, $hInt);
                             $filled[$keyStr] = true;
@@ -360,7 +361,8 @@ class ReeferShiftCalculationService
                     // Format $temperature: ['2026-10-19' => ['07' => '-18', '08' => '-18.5']]
                     $tanggal = $key;
                     foreach ($item as $hStr => $val) {
-                        if ($val !== null && trim((string) $val) !== '') {
+                        $suhuVal = OrderItemRekamSuhu::extractSuhuValue($val);
+                        if ($suhuVal !== null) {
                             $hInt = (int) explode(':', (string) $hStr)[0];
                             $keyStr = sprintf('%s %02d', $tanggal, $hInt);
                             $filled[$keyStr] = true;
@@ -370,7 +372,8 @@ class ReeferShiftCalculationService
                     $tanggal = $item['tanggal'];
                     $jamData = is_array($item['jam_data']) ? $item['jam_data'] : (json_decode($item['jam_data'] ?? '[]', true) ?: []);
                     foreach ($jamData as $hStr => $val) {
-                        if ($val !== null && trim((string) $val) !== '') {
+                        $suhuVal = OrderItemRekamSuhu::extractSuhuValue($val);
+                        if ($suhuVal !== null) {
                             $hInt = (int) explode(':', (string) $hStr)[0];
                             $keyStr = sprintf('%s %02d', $tanggal, $hInt);
                             $filled[$keyStr] = true;
@@ -663,11 +666,12 @@ class ReeferShiftCalculationService
                     $tanggal = $item->tanggal;
                     $jamData = is_array($item->jam_data) ? $item->jam_data : (json_decode($item->jam_data ?? '[]', true) ?: []);
                     foreach ($jamData as $hourStr => $tempVal) {
+                        $suhuVal = OrderItemRekamSuhu::extractSuhuValue($tempVal);
                         $parsed = $this->parseDateAndHourToCarbon($tanggal, (string) $hourStr);
-                        if ($parsed) {
+                        if ($parsed && $suhuVal !== null) {
                             $extracted->push([
                                 'timestamp' => $parsed,
-                                'temperature' => is_numeric($tempVal) ? (float) $tempVal : $tempVal,
+                                'temperature' => is_numeric($suhuVal) ? (float) $suhuVal : $suhuVal,
                             ]);
                         }
                     }

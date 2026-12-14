@@ -127,6 +127,10 @@ class TemperatureRecordController extends Controller
             return $item;
         });
 
+        if ($isSuperAdmin) {
+            $this->enrichRekamSuhuOfficersFromLogs($records->getCollection());
+        }
+
         return Inertia::render('temperature-records/index', [
             'records' => $records,
             'filters' => [
@@ -405,5 +409,120 @@ class TemperatureRecordController extends Controller
         }
 
         return redirect()->back()->with('success', "Status Plug In & Out kontainer {$orderItem->container_number} berhasil di-reset.");
+    }
+
+    /**
+     * Lengkapi identitas petugas per-jam dari activity_logs untuk data historis
+     * yang format JSON jam_data-nya masih string polos (khusus Super Admin).
+     */
+    private function enrichRekamSuhuOfficersFromLogs($items): void
+    {
+        $orderItemIds = $items->pluck('id')->filter()->values()->all();
+        if (empty($orderItemIds)) {
+            return;
+        }
+
+        $logs = ActivityLog::where('model_type', 'OrderItem')
+            ->whereIn('model_id', $orderItemIds)
+            ->whereIn('action', ['entry_suhu', 'plug_in', 'plug_out', 'update_suhu_order'])
+            ->with('user:id,name')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $officerMap = [];
+
+        $register = function (int $itemId, string $tanggal, string $jam, string $userName) use (&$officerMap): void {
+            $jamClean = trim($jam);
+            if ($tanggal === '' || $jamClean === '' || $userName === '') {
+                return;
+            }
+            $officerMap[$itemId][$tanggal]['exact'][$jamClean] = $userName;
+            $hourPrefix = str_pad((string) intval(explode(':', str_replace('.', ':', $jamClean))[0]), 2, '0', STR_PAD_LEFT);
+            $officerMap[$itemId][$tanggal]['hour'][$hourPrefix] = $userName;
+        };
+
+        foreach ($logs as $log) {
+            $itemId = (int) $log->model_id;
+            $newVal = is_array($log->new_values) ? $log->new_values : [];
+            $userName = $log->user?->name ?? ($newVal['user_name'] ?? null);
+            if (!$userName) {
+                continue;
+            }
+
+            if ($log->action === 'entry_suhu') {
+                if (!empty($newVal['tanggal']) && !empty($newVal['jam'])) {
+                    $register($itemId, (string) $newVal['tanggal'], (string) $newVal['jam'], $userName);
+                }
+            } elseif ($log->action === 'plug_in') {
+                if (!empty($newVal['tanggal']) && !empty($newVal['jam'])) {
+                    $register($itemId, (string) $newVal['tanggal'], (string) $newVal['jam'], $userName);
+                } elseif (!empty($newVal['start_plug_in'])) {
+                    $dt = Carbon::parse($newVal['start_plug_in'], 'Asia/Jakarta');
+                    $register($itemId, $dt->format('Y-m-d'), $dt->format('H:i'), $userName);
+                }
+            } elseif ($log->action === 'plug_out') {
+                if (!empty($newVal['tanggal']) && !empty($newVal['jam'])) {
+                    $register($itemId, (string) $newVal['tanggal'], (string) $newVal['jam'], $userName);
+                } elseif (!empty($newVal['plug_out'])) {
+                    $dt = Carbon::parse($newVal['plug_out'], 'Asia/Jakarta');
+                    $register($itemId, $dt->format('Y-m-d'), $dt->format('H:i'), $userName);
+                }
+            } elseif ($log->action === 'update_suhu_order' && !empty($newVal['changes']) && is_array($newVal['changes'])) {
+                foreach ($newVal['changes'] as $change) {
+                    if (!empty($change['tanggal']) && !empty($change['jam']) && ($change['new_suhu'] ?? null) !== null) {
+                        $register($itemId, (string) $change['tanggal'], (string) $change['jam'], $userName);
+                    }
+                }
+            }
+        }
+
+        foreach ($items as $item) {
+            if (!$item->relationLoaded('rekamSuhu') || $item->rekamSuhu->isEmpty()) {
+                continue;
+            }
+
+            foreach ($item->rekamSuhu as $rekam) {
+                $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
+                if (empty($jamData)) {
+                    continue;
+                }
+
+                $updated = false;
+                $dateMap = $officerMap[$item->id][$rekam->tanggal] ?? null;
+
+                foreach ($jamData as $jamKey => $entry) {
+                    if (is_array($entry) && !empty($entry['user_name'])) {
+                        continue;
+                    }
+
+                    $suhuVal = OrderItemRekamSuhu::extractSuhuValue($entry);
+                    if ($suhuVal === null) {
+                        continue;
+                    }
+
+                    $foundOfficer = null;
+                    if ($dateMap) {
+                        $jamKeyStr = (string) $jamKey;
+                        $hourPrefix = str_pad((string) intval(explode(':', str_replace('.', ':', $jamKeyStr))[0]), 2, '0', STR_PAD_LEFT);
+                        $foundOfficer = $dateMap['exact'][$jamKeyStr]
+                            ?? $dateMap['exact']["{$hourPrefix}:00"]
+                            ?? $dateMap['hour'][$hourPrefix]
+                            ?? null;
+                    }
+
+                    if ($foundOfficer) {
+                        $jamData[$jamKey] = [
+                            'suhu' => $suhuVal,
+                            'user_name' => $foundOfficer,
+                        ];
+                        $updated = true;
+                    }
+                }
+
+                if ($updated) {
+                    $rekam->setAttribute('jam_data', $jamData);
+                }
+            }
+        }
     }
 }

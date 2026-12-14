@@ -13,6 +13,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, Clock, Eye, Pencil, Plus, Power, 
 import { Fragment, useState } from 'react';
 import { executeTemperaturePrint, executeTemperatureRekapPrint } from '@/components/temperature-print-modal';
 import {
+    extractSuhuUserName,
     extractSuhuValue,
     type JamDataRecord,
 } from '@/lib/temperature';
@@ -1152,13 +1153,16 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                                                 const rawEntry = activeKey ? suhu.jam_data[activeKey] : (suhu.jam_data[hourStr] || suhu.jam_data[`${hourStr}:00`]);
                                                                                                 const val = extractSuhuValue(rawEntry);
                                                                                                 const hasVal = val !== '';
+                                                                                                const officerName = isSuperAdmin
+                                                                                                    ? extractSuhuUserName(rawEntry, null)
+                                                                                                    : null;
 
                                                                                                 const displayLabel = activeKey && (activeKey.includes(':') || activeKey.includes('.'))
                                                                                                     ? activeKey
                                                                                                     : `${hourStr}:00`;
 
                                                                                                 const tooltipText = hasVal
-                                                                                                    ? `${displayLabel} — ${val}°C`
+                                                                                                    ? `${displayLabel} — ${val}°C${officerName ? ` (Dicatat oleh: ${officerName})` : ''}`
                                                                                                     : `${displayLabel} — Belum ada catatan`;
 
                                                                                                 return (
@@ -1177,6 +1181,11 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                                                         <div className="text-xs font-mono mt-0.5">
                                                                                                             {hasVal ? `${val}°C` : '-'}
                                                                                                         </div>
+                                                                                                        {isSuperAdmin && hasVal && officerName && (
+                                                                                                            <div className="text-[9px] font-normal text-sky-700/80 truncate mt-0.5 leading-tight print:hidden">
+                                                                                                                {officerName}
+                                                                                                            </div>
+                                                                                                        )}
                                                                                                     </div>
                                                                                                 );
                                                                                             })}
@@ -1193,12 +1202,15 @@ export default function TemperatureRecordsIndex({ records, filters, counts }: Pr
                                                                                                     const isLast = eIdx === sortedEntries.length - 1 && sortedEntries.length > 1;
                                                                                                     const isMinute = jamKey.includes(':') && !jamKey.endsWith(':00');
                                                                                                     const tempVal = extractSuhuValue(rawTempVal);
+                                                                                                    const officerName = isSuperAdmin
+                                                                                                        ? extractSuhuUserName(rawTempVal, null)
+                                                                                                        : null;
                                                                                                     const jamLabel = jamKey.includes(':') ? jamKey : `${jamKey}:00`;
 
                                                                                                     return (
                                                                                                         <span
                                                                                                             key={jamKey}
-                                                                                                            title={`${jamLabel} — ${tempVal}°C`}
+                                                                                                            title={`${jamLabel} — ${tempVal}°C${officerName ? ` (Dicatat oleh: ${officerName})` : ''}`}
                                                                                                             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border ${
                                                                                                                 isFirst && isMinute
                                                                                                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold'

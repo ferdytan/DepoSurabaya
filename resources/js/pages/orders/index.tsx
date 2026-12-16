@@ -53,6 +53,7 @@ import SuratJalanModal, { SuratJalanData } from '@/components/surat-jalan-modal'
 import { executeTemperaturePrint } from '@/components/temperature-print-modal';
 import DateRangePicker from '@/components/date-range-picker';
 import DateTimePicker from '@/components/date-time-picker';
+import { normalizeJamDataToStrings, type JamDataRecord } from '@/lib/temperature';
 // Types
 interface FlashProps {
     success?: string;
@@ -153,7 +154,7 @@ type Order = {
         };
     } | null;
     temperature?: {
-        [date: string]: { [hour: string]: string };
+        [date: string]: JamDataRecord;
     };
 };
 const breadcrumbs: BreadcrumbItem[] = [
@@ -377,7 +378,7 @@ export default function OrdersIndex({ orders, filters: rawFilters }: Props) {
         if (order.temperature && Object.keys(order.temperature).length > 0) {
             const records: TemperatureRecord[] = Object.entries(order.temperature).map(([date, temps]) => ({
                 date,
-                temps: temps || {},
+                temps: normalizeJamDataToStrings(temps),
             }));
             setTempRecords(records);
         } else {

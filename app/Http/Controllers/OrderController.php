@@ -1573,10 +1573,15 @@ public function updateTemperature(Request $request, $id)
             'suhu' => 'required',
         ]);
 
-        $rekam = OrderItemRekamSuhu::firstOrNew([
+        $rekam = OrderItemRekamSuhu::withTrashed()->firstOrNew([
             'order_item_id' => $id,
             'tanggal' => $request->tanggal,
         ]);
+
+        if ($rekam->trashed()) {
+            $rekam->deleted_at = null;
+            $rekam->jam_data = [];
+        }
 
         $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
         $oldVal = OrderItemRekamSuhu::extractSuhuValue($jamData[$request->jam] ?? null);
@@ -1761,7 +1766,8 @@ public function getOrderItemActivityLogs(OrderItem $orderItem)
 private function syncTemperatureBulkForOrderItem(OrderItem $orderItem, array $incomingTemperature, string $logAction = 'update_suhu_order'): void
 {
     $currentUser = auth()->user();
-    $existingRows = OrderItemRekamSuhu::where('order_item_id', $orderItem->id)
+    $existingRows = OrderItemRekamSuhu::withTrashed()
+        ->where('order_item_id', $orderItem->id)
         ->with('user:id,name')
         ->get()
         ->keyBy('tanggal');
@@ -1776,7 +1782,7 @@ private function syncTemperatureBulkForOrderItem(OrderItem $orderItem, array $in
 
         $processedDates[$tanggal] = true;
         $existingRow = $existingRows->get($tanggal);
-        $oldJamData = $existingRow
+        $oldJamData = ($existingRow && !$existingRow->trashed())
             ? (is_array($existingRow->jam_data) ? $existingRow->jam_data : (json_decode($existingRow->jam_data ?? '[]', true) ?: []))
             : [];
 
@@ -1825,9 +1831,12 @@ private function syncTemperatureBulkForOrderItem(OrderItem $orderItem, array $in
             if ($existingRow) {
                 $existingRow->forceDelete();
             }
-        } elseif ($dateChanged) {
+        } elseif ($dateChanged || ($existingRow && $existingRow->trashed())) {
             ksort($newJamData);
             if ($existingRow) {
+                if ($existingRow->trashed()) {
+                    $existingRow->deleted_at = null;
+                }
                 $existingRow->jam_data = $newJamData;
                 if ($currentUser) {
                     $existingRow->user_id = $currentUser->id;
@@ -1845,7 +1854,7 @@ private function syncTemperatureBulkForOrderItem(OrderItem $orderItem, array $in
 
     // Cek apakah ada tanggal lama yang dihapus seluruhnya
     foreach ($existingRows as $oldTanggal => $existingRow) {
-        if (isset($processedDates[$oldTanggal])) {
+        if (isset($processedDates[$oldTanggal]) || $existingRow->trashed()) {
             continue;
         }
         $oldJamData = is_array($existingRow->jam_data) ? $existingRow->jam_data : (json_decode($existingRow->jam_data ?? '[]', true) ?: []);

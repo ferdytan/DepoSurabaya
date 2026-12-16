@@ -181,10 +181,15 @@ class TemperatureRecordController extends Controller
             $tanggal = $time->format('Y-m-d');
             $jamKey = $time->format('H:i');
 
-            $rekam = OrderItemRekamSuhu::firstOrNew([
+            $rekam = OrderItemRekamSuhu::withTrashed()->firstOrNew([
                 'order_item_id' => $orderItem->id,
                 'tanggal' => $tanggal,
             ]);
+
+            if ($rekam->trashed()) {
+                $rekam->deleted_at = null;
+                $rekam->jam_data = [];
+            }
 
             $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
             $jamData[$jamKey] = OrderItemRekamSuhu::makeEntry((string) $request->input('temperature'), auth()->user());
@@ -252,10 +257,15 @@ class TemperatureRecordController extends Controller
             $tanggal = $time->format('Y-m-d');
             $jamKey = $time->format('H:i');
 
-            $rekam = OrderItemRekamSuhu::firstOrNew([
+            $rekam = OrderItemRekamSuhu::withTrashed()->firstOrNew([
                 'order_item_id' => $orderItem->id,
                 'tanggal' => $tanggal,
             ]);
+
+            if ($rekam->trashed()) {
+                $rekam->deleted_at = null;
+                $rekam->jam_data = [];
+            }
 
             $jamData = is_array($rekam->jam_data) ? $rekam->jam_data : (json_decode($rekam->jam_data ?? '[]', true) ?: []);
             $jamData[$jamKey] = OrderItemRekamSuhu::makeEntry((string) $request->input('temperature'), auth()->user());
